@@ -1704,93 +1704,92 @@
 
     let isAddingUser = false;
 
-async function addManagedUser(e) {
-  e.preventDefault();
-  if (isAddingUser) return; // Cegah double-submit
+    async function addManagedUser(e) {
+      e.preventDefault();
+      if (isAddingUser) return; // Cegah double-submit
 
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  const fullName = document.getElementById('uFullName').value.trim();
-  const username = document.getElementById('uUsername').value.trim().toLowerCase().replace(/\s+/g, '');
-  const password = document.getElementById('uPassword').value;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const fullName = document.getElementById('uFullName').value.trim();
+      const username = document.getElementById('uUsername').value.trim().toLowerCase().replace(/\s+/g, '');
+      const password = document.getElementById('uPassword').value;
 
-  if (!fullName || !username || password.length < 4) {
-    return toast('Isi semua kolom (password minimal 4 karakter).');
-  }
-
-  const list = getManagedUsers();
-  if (list.find(u => u.username === username)) {
-    return toast('Username "' + username + '" sudah dipakai.');
-  }
-
-  isAddingUser = true;
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Menyimpan...';
-  }
-
-  try {
-    const hash = await sha256Hex(password);
-    const actor = sessionStorage.getItem('aira_login_name') || 'admin';
-    const newUser = {
-      username,
-      fullName,
-      role: 'USER',
-      hash,
-      plainPass: password,
-      createdAt: new Date().toISOString().slice(0, 10)
-    };
-
-    if (sb) {
-      const { error } = await sb.from('app_users').insert([{
-        username,
-        full_name: fullName,
-        role: 'USER',
-        password_hash: hash,
-        password_plain: password
-      }]);
-      if (error) {
-        if (error.message.includes('duplicate key')) {
-          return toast('Username "' + username + '" sudah terdaftar di database.');
-        }
-        return toast('Gagal simpan ke Supabase: ' + error.message);
+      if (!fullName || !username || password.length < 4) {
+        return toast('Isi semua kolom (password minimal 4 karakter).');
       }
-      await sb.from('adjustment_logs').insert([{
-        actor,
-        generated_voucher: 'USER-ADD',
-        old_amount: 0,
-        new_amount: 0,
-        diff_amount: 0,
-        reason: `Menambahkan user baru: ${username} (${fullName})`
-      }]);
-      await loadFromSupabase();
-    } else {
-      list.push(newUser);
-      saveManagedUsers(list);
-      state.auditLogs.unshift({
-        created_at: new Date().toISOString(),
-        actor,
-        generated_voucher: 'USER-ADD',
-        old_amount: 0,
-        new_amount: 0,
-        diff_amount: 0,
-        reason: `Menambahkan user baru: ${username} (${fullName})`
-      });
-      renderUsersTable();
-      renderAll();
-    }
 
-    document.getElementById('uFullName').value = '';
-    document.getElementById('uUsername').value = '';
-    document.getElementById('uPassword').value = '';
-    toast(`User "${username}" berhasil ditambahkan.`);
-  } finally {
-    isAddingUser = false;
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = '+ Tambah User';
+      const list = getManagedUsers();
+      if (list.find(u => u.username === username)) {
+        return toast('Username "' + username + '" sudah dipakai.');
+      }
+
+      isAddingUser = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Menyimpan...';
+      }
+
+      try {
+        const hash = await sha256Hex(password);
+        const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+        const newUser = {
+          username,
+          fullName,
+          role: 'USER',
+          hash,
+          plainPass: password,
+          createdAt: new Date().toISOString().slice(0, 10)
+        };
+
+        if (sb) {
+          const { error } = await sb.from('app_users').insert([{
+            username,
+            full_name: fullName,
+            role: 'USER',
+            password_hash: hash,
+            password_plain: password
+          }]);
+          if (error) {
+            if (error.message.includes('duplicate key')) {
+              return toast('Username "' + username + '" sudah terdaftar di database.');
+            }
+            return toast('Gagal simpan ke Supabase: ' + error.message);
+          }
+          await sb.from('adjustment_logs').insert([{
+            actor,
+            generated_voucher: 'USER-ADD',
+            old_amount: 0,
+            new_amount: 0,
+            diff_amount: 0,
+            reason: `Menambahkan user baru: ${username} (${fullName})`
+          }]);
+        }
+
+        list.push(newUser);
+        saveManagedUsers(list);
+        state.auditLogs.unshift({
+          created_at: new Date().toISOString(),
+          actor,
+          generated_voucher: 'USER-ADD',
+          old_amount: 0,
+          new_amount: 0,
+          diff_amount: 0,
+          reason: `Menambahkan user baru: ${username} (${fullName})`
+        });
+        renderUsersTable();
+        renderAll();
+
+        document.getElementById('uFullName').value = '';
+        document.getElementById('uUsername').value = '';
+        document.getElementById('uPassword').value = '';
+        toast(`User "${username}" berhasil ditambahkan.`);
+      } finally {
+        isAddingUser = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '+ Tambah User';
+        }
+      }
     }
-  }
-}
 
     async function deleteManagedUser(username) {
       if (username === 'admin') return;
@@ -1806,22 +1805,21 @@ async function addManagedUser(e) {
           diff_amount: 0,
           reason: `Menghapus user: ${username}`
         }]);
-        await loadFromSupabase();
-      } else {
-        const list = getManagedUsers().filter(u => u.username !== username);
-        saveManagedUsers(list);
-        state.auditLogs.unshift({
-          created_at: new Date().toISOString(),
-          actor,
-          generated_voucher: 'USER-DEL',
-          old_amount: 0,
-          new_amount: 0,
-          diff_amount: 0,
-          reason: `Menghapus user: ${username}`
-        });
-        renderUsersTable();
-        renderAll();
       }
+
+      const list = getManagedUsers().filter(u => u.username !== username);
+      saveManagedUsers(list);
+      state.auditLogs.unshift({
+        created_at: new Date().toISOString(),
+        actor,
+        generated_voucher: 'USER-DEL',
+        old_amount: 0,
+        new_amount: 0,
+        diff_amount: 0,
+        reason: `Menghapus user: ${username}`
+      });
+      renderUsersTable();
+      renderAll();
       toast(`User "${username}" berhasil dihapus.`);
     }
 
