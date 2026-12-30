@@ -978,12 +978,6 @@
             source_erp: 'DYNAMICS_AX'
           };
 
-          const sig = makeSig(item);
-          if (seenInBatch.has(sig)) {
-            skippedBatchDup += 1;
-            continue;
-          }
-          seenInBatch.add(sig);
           parsed.push(item);
         }
       }
