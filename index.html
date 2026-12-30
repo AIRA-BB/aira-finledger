@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIRA mini ERP — FINLEDGER (Multi-Company Accounting)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- LOGIN OVERLAY (CLIENT-SIDE GATE) -->
+  <div id="loginGate" class="fixed inset-0 z-[100] bg-slate-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 text-white">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-xl shadow-lg">A</div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight tracking-tight">AIRA mini ERP <span class="text-emerald-400 font-medium">| FINLEDGER</span></h1>
+          <p class="text-[11px] text-slate-400">Multi-Company General Ledger &bull; Developed by <span class="text-slate-200 font-medium">Raymond Arifin</span></p>
+        </div>
+      </div>
+
+      <h2 class="text-base font-semibold text-white mb-1">Akses Terbatas</h2>
+      <p class="text-xs text-slate-400 mb-5">Masukkan username dan password untuk membuka aplikasi keuangan.</p>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Username</label>
+          <input id="loginUser" type="text" required autocomplete="username" placeholder="Masukkan username" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+          <div class="relative">
+            <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Masukkan password" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 pr-10" />
+            <button type="button" onclick="toggleLoginPass()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-xs">Lihat</button>
+          </div>
+        </div>
+        <div id="loginError" class="hidden text-xs bg-rose-500/15 border border-rose-500/40 text-rose-300 px-3 py-2 rounded-lg"></div>
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm py-2.5 rounded-lg transition shadow-md">
+          Masuk ke Aplikasi
+        </button>
+      </form>
+
+      <p class="text-[11px] text-slate-500 text-center mt-6">
+        &copy; 2026 AIRA mini ERP &bull; Developed by <span class="text-slate-400 font-medium">Raymond Arifin</span>
+      </p>
+    </div>
+  </div>
+
+
+  <!-- TOP BAR -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-lg">A</div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-tight">AIRA mini ERP <span class="text-emerald-400 font-medium">| FINLEDGER</span></h1>
+          <p class="text-[11px] text-slate-400">Multi-Company General Ledger &bull; Developed by <span class="text-slate-200 font-medium">Raymond Arifin</span></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Company Switcher -->
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
+          <span class="text-[11px] text-slate-400 mr-2 font-medium">ENTITAS:</span>
+          <select id="companySwitcher" onchange="onCompanyChange()" class="bg-transparent text-sm font-semibold text-emerald-300 focus:outline-none cursor-pointer">
+            <option value="ALL" class="text-slate-900">ALL — Semua Entitas</option>
+          </select>
+        </div>
+
+        <button onclick="openModal('addCompanyModal')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+          + PT / Cabang
+        </button>
+
+        <button onclick="logoutApp()" title="Keluar / Kunci Aplikasi" class="bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+          Keluar
+        </button>
+        <button onclick="openModal('settingsModal')" id="connStatusBtn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+          <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Hubungkan Supabase
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="bg-slate-800/80 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto py-1.5 text-xs font-medium">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap">Dashboard</button>
+        <button onclick="switchTab('import')" data-tab="import" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Import RAW AX / ERP</button>
+        <button onclick="switchTab('coa')" data-tab="coa" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Master COA &amp; Mapping</button>
+        <button onclick="switchTab('journals')" data-tab="journals" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Jurnal Umum (10 Kolom)</button>
+        <button onclick="switchTab('ledger')" data-tab="ledger" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Buku Besar</button>
+        <button onclick="switchTab('tb')" data-tab="tb" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Trial Balance</button>
+        <button onclick="switchTab('reports')" data-tab="reports" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Laba Rugi &amp; Neraca</button>
+        <button onclick="switchTab('audit')" data-tab="audit" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Audit Log Auto-AJP</button>
+        <button id="navUsersBtn" onclick="switchTab('users')" data-tab="users" class="tab-btn hidden px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Manajemen User</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1">
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm border-l-4 border-emerald-400"></div>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Debit (Jurnal)</p>
+          <p id="statDebit" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0,00</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Kredit (Jurnal)</p>
+          <p id="statKredit" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0,00</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Status Neraca Jurnal</p>
+          <p id="statBalance" class="text-xl font-bold text-emerald-600 mt-1">BALANCE</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Baris Jurnal / COA</p>
+          <p id="statCounts" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0 / 0</p>
+        </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-base mb-2">Selamat Datang di AIRA mini ERP &mdash; FINLEDGER</h2>
+        <p class="text-sm text-slate-600 leading-relaxed mb-4">
+          Sistem ini sudah terhubung dengan arsitektur database Supabase PostgreSQL untuk mendukung banyak perusahaan sekaligus
+          (<strong>WPP</strong>, <strong>WHP</strong>, <strong>GLS</strong>, serta cabang lainnya).
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+          <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="font-bold text-emerald-700">1. Hubungkan Supabase</span>
+            <p class="text-xs text-slate-500 mt-1">Klik tombol <b>Hubungkan Supabase</b> di kanan atas lalu tempel <i>Publishable / Anon Key</i> Anda.</p>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="font-bold text-emerald-700">2. Upload RAW_JAN Dynamics AX</span>
+            <p class="text-xs text-slate-500 mt-1">Masuk ke tab <b>Import RAW AX / ERP</b> untuk mengunggah file <code>raw contoh.xlsx</code> asli Anda.</p>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="font-bold text-emerald-700">3. Auto-AJP dari Laporan</span>
+            <p class="text-xs text-slate-500 mt-1">Klik angka pada <b>Trial Balance / Laba Rugi / Neraca</b> untuk membuat jurnal penyesuaian otomatis.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMPORT RAW AX / ERP -->
+    <section id="tab-import" class="tab-panel hidden space-y-5">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-base mb-1">Import RAW Data Dynamics AX (<code>.xlsx</code> / <code>.csv</code>)</h2>
+        <p class="text-xs text-slate-500 mb-4">Otomatis mengenali format <i>grouped report</i> Dynamics AX (membersihkan akhiran <code>-----</code>, melewati baris <code>Opening balance</code>, dan menghasilkan 10 kolom jurnal).</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="importCompany" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+          <input type="file" id="rawFileInput" accept=".xlsx,.xls,.csv" onchange="handleRawFile(event)" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
+          <button onclick="saveParsedToDb()" id="saveImportBtn" disabled class="bg-emerald-600 disabled:bg-slate-300 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2">
+            <span id="saveBtnSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span id="saveBtnText">Simpan ke Database Jurnal</span>
+          </button>
+        </div>
+        <div id="importProgressWrap" class="mt-3 hidden">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span id="importProgressText">Menyiapkan data...</span>
+            <span id="importProgressPct" class="font-semibold text-emerald-700">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="importProgressBar" class="bg-emerald-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+        <div id="importSummary" class="mt-4 hidden text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-lg"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+          <h3 class="font-semibold text-sm">Preview Hasil Parsing (10 Kolom)</h3>
+          <span id="previewCount" class="text-xs text-slate-500">0 baris</span>
+        </div>
+        <div class="overflow-x-auto max-h-96">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 sticky top-0">
+              <tr>
+                <th class="p-2.5">TANGGAL</th>
+                <th class="p-2.5">VOUCHER</th>
+                <th class="p-2.5">KODE AX</th>
+                <th class="p-2.5">NAMA AKUN</th>
+                <th class="p-2.5">KETERANGAN</th>
+                <th class="p-2.5 text-right">DEBIT</th>
+                <th class="p-2.5 text-right">KREDIT</th>
+                <th class="p-2.5">TIPE</th>
+              </tr>
+            </thead>
+            <tbody id="importPreviewBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- JURNAL UMUM -->
+    <section id="tab-journals" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2 items-center">
+          <input type="text" id="journalSearch" onkeyup="renderJournals()" placeholder="Cari voucher / kode AX / keterangan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-64" />
+          <input type="month" id="journalMonth" onchange="renderJournals()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+          <label class="flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium" title="Jika dicentang, seluruh pasangan Debit & Kredit dari voucher yang memiliki minimal 1 akun aktif akan tetap ikut tampil agar jurnal selalu BALANCE.">
+            <input type="checkbox" id="voucherUtuhToggle" checked onchange="renderAll()" class="rounded accent-emerald-600" />
+            Voucher Utuh (Anti-Selisih)
+          </label>
+        </div>
+        <button onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel (.xlsx)</button>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5">TANGGAL</th>
+              <th class="p-2.5">VOUCHER</th>
+              <th class="p-2.5">KODE TRANSAKSI</th>
+              <th class="p-2.5">KODE AX</th>
+              <th class="p-2.5">NAMA AKUN</th>
+              <th class="p-2.5">KETERANGAN</th>
+              <th class="p-2.5 text-right">DEBIT</th>
+              <th class="p-2.5 text-right">KREDIT</th>
+              <th class="p-2.5 text-right">SALDO</th>
+              <th class="p-2.5">TIPE</th>
+            </tr>
+          </thead>
+          <tbody id="journalsBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MASTER COA & MAPPING -->
+    <section id="tab-coa" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap gap-3 items-center justify-between">
+          <div>
+            <h2 class="font-bold text-sm">Master COA &amp; Mapping Laporan Keuangan</h2>
+            <p class="text-xs text-slate-500">Pilih COA yang masuk ke Jurnal/Laporan, ubah <b>Nama Laporan</b> secara satuan atau massal (<i>Bulk Rename</i>) tanpa merusak RAW AX.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="syncCoaFromJournals()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sinkronkan dari RAW AX</button>
+            <button onclick="saveAllCoaChanges()" id="saveCoaBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Simpan Mapping COA</button>
+            <button onclick="openModal('addCoaModal')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">+ Tambah COA</button>
+          </div>
+        </div>
+
+        <!-- PANEL UBAH NAMA MASSAL (BULK RENAME) -->
+        <div class="flex flex-wrap items-center gap-2 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 text-xs">
+          <span class="font-semibold text-emerald-800">Ubah Massal (Yang Sedang Tampil):</span>
+          <input type="text" id="bulkNamaInput" placeholder="Ketik Nama Laporan (mis: BANK atau KAS)" class="border border-emerald-300 rounded-lg px-2.5 py-1 text-xs w-64 bg-white focus:outline-none focus:border-emerald-600" />
+          <button type="button" onclick="applyBulkRename()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1 rounded-lg transition">Terapkan ke Semua Hasil Filter</button>
+          <span class="text-slate-300 mx-1">|</span>
+          <span class="text-slate-600 font-medium">Aksi Cepat:</span>
+          <button type="button" onclick="quickFilter('BCA|BRI|MANDIRI|BNI|CIMB|INA BANK|BANK')" class="px-2 py-0.5 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px]">Cari Bank</button>
+          <button type="button" onclick="quickFilter('KAS')" class="px-2 py-0.5 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px]">Cari Kas</button>
+          <button type="button" onclick="quickFilter('')" class="px-2 py-0.5 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px]">Reset Cari</button>
+          <label class="flex items-center gap-1 ml-auto text-slate-700 cursor-pointer font-medium">
+            <input type="checkbox" id="coaOnlyNonZero" onchange="renderCoaTable()" class="rounded accent-emerald-600" />
+            Sembunyikan Saldo 0
+          </label>
+          <span class="text-slate-300">|</span>
+          <div class="inline-flex rounded-lg border border-emerald-300 overflow-hidden bg-white p-0.5 text-[11px] font-semibold">
+            <button type="button" id="dataModeAdj" onclick="setDataMode('ADJUSTED')" class="px-2 py-0.5 rounded bg-emerald-600 text-white transition" title="Tampilkan angka hasil Auto-Scale / Penyesuaian">Mode Penyesuaian</button>
+            <button type="button" id="dataModeRaw" onclick="setDataMode('RAW')" class="px-2 py-0.5 rounded text-slate-600 hover:bg-slate-100 transition" title="Tampilkan angka asli RAW AX sebelum diubah">Mode RAW Asli</button>
+          </div>
+          <button type="button" onclick="resetAllAutoScale()" class="px-2 py-0.5 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 rounded text-[11px] font-medium" title="Kembalikan semua nominal ke data RAW AX asli">Reset Nominal</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-500 font-medium">Dari Tgl:</span>
+            <input type="date" id="coaStartDate" onchange="onCoaDateChange()" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-500 font-medium">Sampai Tgl:</span>
+            <input type="date" id="coaEndDate" onchange="onCoaDateChange()" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs" />
+          </div>
+          <button onclick="clearCoaDateFilter()" class="text-slate-500 hover:text-slate-800 underline text-xs">Reset Tanggal</button>
+          <span class="text-slate-300">|</span>
+          <input type="text" id="coaSearch" onkeyup="renderCoaTable()" placeholder="Cari kode / nama COA..." class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs w-44" />
+          <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-slate-100 p-0.5 text-[11px] font-semibold">
+            <button type="button" id="coaModeAll" onclick="setCoaViewMode('ALL')" class="px-2.5 py-1 rounded-md bg-slate-900 text-white transition">ALL</button>
+            <button type="button" id="coaModeMain" onclick="setCoaViewMode('MAIN')" class="px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition">Main Account</button>
+            <button type="button" id="coaModeCustom" onclick="setCoaViewMode('CUSTOM')" class="px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition">Custom (Terpilih)</button>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer ml-auto text-slate-600 font-medium">
+            <input type="checkbox" id="coaToggleAll" onchange="toggleAllCoaActive(this.checked)" class="rounded text-emerald-600" />
+            Centang / Uncheck Semua
+          </label>
+        </div>
+        <div id="coaDateWarning" class="hidden text-xs bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 rounded-lg"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5 text-center w-12">PAKAI</th>
+              <th class="p-2.5">KODE AX</th>
+              <th class="p-2.5">NAMA ASLI AX</th>
+              <th class="p-2.5">NAMA AKUN LAPORAN (EDITABLE)</th>
+              <th class="p-2.5">TIPE AKUN</th>
+              <th class="p-2.5 text-center">POS SALDO</th>
+              <th class="p-2.5 text-center">LAPORAN</th>
+              <th class="p-2.5 text-right">DEBIT</th>
+              <th class="p-2.5 text-right">KREDIT</th>
+              <th class="p-2.5 text-right">AKUMULASI (KLIK = AUTO-SCALE)</th>
+            </tr>
+          </thead>
+          <tbody id="coaBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- BUKU BESAR (SIAP DIKEMBANGKAN DI TAHAP BERIKUTNYA) -->
+    <section id="tab-ledger" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-base">Buku Besar (General Ledger)</h2>
+        <p class="text-xs text-slate-500 mt-1">Tahap ini akan kita rapikan setelah <b>Master COA &amp; Mapping</b> serta <b>Jurnal Umum</b> selesai dikonfirmasi.</p>
+      </div>
+    </section>
+
+    <!-- TRIAL BALANCE -->
+    <section id="tab-tb" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <p class="text-xs text-slate-600">Klik nominal <b>Saldo Akhir</b> untuk melakukan penyesuaian otomatis (<b>Auto-AJP</b>).</p>
+        <button onclick="exportExcel('tb')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Trial Balance (.xlsx)</button>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5">KODE AKUN</th>
+              <th class="p-2.5">NAMA AKUN</th>
+              <th class="p-2.5 text-right">MUTASI DEBIT</th>
+              <th class="p-2.5 text-right">MUTASI KREDIT</th>
+              <th class="p-2.5 text-right">SALDO AKHIR</th>
+            </tr>
+          </thead>
+          <tbody id="tbBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LABA RUGI & NERACA -->
+    <section id="tab-reports" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-900 text-white px-4 py-3 font-semibold text-sm">Laporan Laba Rugi (L/R)</div>
+        <div id="pnlContent" class="p-4 text-xs space-y-2 tabular-nums"></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-900 text-white px-4 py-3 font-semibold text-sm">Laporan Neraca (N)</div>
+        <div id="bsContent" class="p-4 text-xs space-y-2 tabular-nums"></div>
+      </div>
+    </section>
+
+    <!-- AUDIT LOG -->
+    <section id="tab-audit" class="tab-panel hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 text-slate-700">
+            <tr>
+              <th class="p-2.5">WAKTU</th>
+              <th class="p-2.5">USER</th>
+              <th class="p-2.5">VOUCHER / AKSI</th>
+              <th class="p-2.5 text-right">LAMA</th>
+              <th class="p-2.5 text-right">BARU</th>
+              <th class="p-2.5 text-right">SELISIH</th>
+              <th class="p-2.5">KETERANGAN</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MANAJEMEN USER (KHUSUS ADMIN) -->
+    <section id="tab-users" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-base mb-1">Manajemen User (Khusus Admin / Developer)</h2>
+        <p class="text-xs text-slate-500 mb-4">Semua user melihat tampilan &amp; data yang sama, namun setiap perubahan akan tercatat atas nama user masing-masing di <b>Audit Log</b>.</p>
+        <form onsubmit="addManagedUser(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap</label>
+            <input id="uFullName" type="text" required placeholder="Mis: Budi Santoso" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Username Login</label>
+            <input id="uUsername" type="text" required placeholder="Mis: budi" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Password</label>
+            <input id="uPassword" type="password" required placeholder="Minimal 4 karakter" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+          </div>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">+ Tambah User</button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5">USERNAME</th>
+              <th class="p-2.5">NAMA LENGKAP</th>
+              <th class="p-2.5">ROLE</th>
+              <th class="p-2.5">DIBUAT</th>
+              <th class="p-2.5 text-center">AKSI</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
+    AIRA mini ERP &mdash; FINLEDGER &bull; Developed by <span class="font-semibold text-slate-700">Raymond Arifin</span>
+  </footer>
+
+  <!-- MODAL: SUPABASE SETTINGS -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <h3 class="font-bold text-base">Koneksi Database Supabase</h3>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Project URL</label>
+        <input id="sbUrlInput" type="text" value="https://faxjlusmlmbhqtovsajd.supabase.co" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Publishable / Anon Public Key</label>
+        <textarea id="sbKeyInput" rows="3" placeholder="Tempel publishable / anon key dari Project Settings -> API..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('settingsModal')" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg">Batal</button>
+        <button onclick="connectSupabase()" class="px-4 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg">Simpan &amp; Hubungkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH PT / CABANG -->
+  <div id="addCompanyModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">Tambah PT / Cabang Baru</h3>
+      <input id="newCompCode" type="text" placeholder="Kode (mis: GLS-SBY)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      <input id="newCompName" type="text" placeholder="Nama Perusahaan / Cabang" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('addCompanyModal')" class="px-3 py-1.5 text-xs border rounded-lg">Batal</button>
+        <button onclick="addCompany()" class="px-4 py-1.5 text-xs bg-emerald-600 text-white font-semibold rounded-lg">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH COA -->
+  <div id="addCoaModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">Tambah Akun COA</h3>
+      <input id="coaKode" type="text" placeholder="Kode Akun (mis: 111.100)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      <input id="coaNama" type="text" placeholder="Nama Akun" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      <select id="coaTipe" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+        <option value="Aset">Aset</option>
+        <option value="Kewajiban">Kewajiban</option>
+        <option value="Ekuitas">Ekuitas</option>
+        <option value="Pendapatan">Pendapatan</option>
+        <option value="Beban">Beban</option>
+      </select>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="coaPos" class="border border-slate-300 rounded-lg px-3 py-2 text-xs">
+          <option value="D">Pos Saldo: D</option>
+          <option value="K">Pos Saldo: K</option>
+        </select>
+        <select id="coaLap" class="border border-slate-300 rounded-lg px-3 py-2 text-xs">
+          <option value="N">Laporan: N (Neraca)</option>
+          <option value="L/R">Laporan: L/R</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('addCoaModal')" class="px-3 py-1.5 text-xs border rounded-lg">Batal</button>
+        <button onclick="addCoa()" class="px-4 py-1.5 text-xs bg-emerald-600 text-white font-semibold rounded-lg">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTO-AJP -->
+  <div id="adjModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">Penyesuaian Nominal (Auto-AJP)</h3>
+      <p id="adjAccountLabel" class="text-xs font-semibold text-emerald-700"></p>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="text-slate-500">Nominal Lama</label>
+          <input id="adjOldVal" disabled class="w-full border bg-slate-100 rounded-lg px-3 py-2 mt-1 tabular-nums" />
+        </div>
+        <div>
+          <label class="text-slate-500">Nominal Baru</label>
+          <input id="adjNewVal" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 tabular-nums" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Akun Lawan (Counterpart COA)</label>
+        <select id="adjCounterpart" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs mt-1"></select>
+      </div>
+      <input id="adjReason" type="text" placeholder="Alasan penyesuaian (Audit Trail)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('adjModal')" class="px-3 py-1.5 text-xs border rounded-lg">Batal</button>
+        <button onclick="submitAutoAjp()" class="px-4 py-1.5 text-xs bg-emerald-600 text-white font-semibold rounded-lg">Generate Auto-AJP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTO-SCALE VOUCHER (PROPORTIONAL JOURNAL SCALING) -->
+  <div id="autoScaleModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div>
+        <h3 class="font-bold text-base text-slate-900">Ubah Nominal Target (Auto-Scale Voucher)</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Mengubah total akun ini akan <b>menskalakan secara proporsional</b> seluruh histori transaksi beserta pasangan Debit &amp; Kredit pada voucher &amp; tanggal terkait agar tetap <b>BALANCE</b>.</p>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+        <p id="scaleAccountLabel" class="text-xs font-bold text-emerald-800"></p>
+        <p id="scaleStatsLabel" class="text-[11px] text-emerald-700 mt-0.5"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="text-slate-500 font-medium">Total Saat Ini (Akumulasi)</label>
+          <input id="scaleOldVal" disabled class="w-full border bg-slate-100 rounded-lg px-3 py-2 mt-1 tabular-nums font-semibold text-slate-700" />
+        </div>
+        <div>
+          <label class="text-slate-700 font-semibold">Nominal Target Baru</label>
+          <input id="scaleNewVal" type="number" step="any" oninput="previewScaleRatio()" class="w-full border border-emerald-400 rounded-lg px-3 py-2 mt-1 tabular-nums font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+        <span class="text-slate-600">Rasio Pengali Otomatis:</span>
+        <span id="scaleRatioPreview" class="font-mono font-bold text-slate-900">1,0000x</span>
+      </div>
+      <div class="text-[11px] text-slate-500 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+        <b>Catatan Aman:</b> Data <b>RAW AX asli</b> tetap tersimpan utuh di memori dan tidak dihapus. Anda bisa beralih antara <i>Mode Penyesuaian</i> dan <i>Mode RAW Asli</i> kapan saja.
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('autoScaleModal')" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg hover:bg-slate-50">Batal</button>
+        <button onclick="applyAutoScale()" class="px-4 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg shadow-sm">Eksekusi Auto-Scale</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sb = null;
+    let state = {
+      companies: [
+        { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
+        { id: 'whp', code: 'WHP', name: 'PT. Wahana Pelita Persada' },
+        { id: 'gls', code: 'GLS', name: 'PT. Garuda Lintas Segoro' }
+      ],
+      coa: [],
+      journals: [],
+      auditLogs: [],
+      parsedImport: [],
+      activeCompany: 'ALL',
+      adjTarget: null,
+      scaleTarget: null,
+      dataMode: 'ADJUSTED', // 'ADJUSTED' | 'RAW'
+      scaleFactors: {} // { 'kode_akun': factor } persisted in localStorage
+    };
+
+    const fmt = n => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const toast = msg => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    };
+    const openModal = id => document.getElementById(id).classList.remove('hidden');
+    const closeModal = id => document.getElementById(id).classList.add('hidden');
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = b.dataset.tab === tab
+          ? 'tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap'
+          : 'tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap';
+      });
+      renderAll();
+    }
+
+
+    function loadScaleFactors() {
+      try { state.scaleFactors = JSON.parse(localStorage.getItem('aira_scale_factors') || '{}'); }
+      catch { state.scaleFactors = {}; }
+    }
+    function saveScaleFactors() {
+      localStorage.setItem('aira_scale_factors', JSON.stringify(state.scaleFactors));
+    }
+
+    function setDataMode(mode) {
+      state.dataMode = mode;
+      const bAdj = document.getElementById('dataModeAdj');
+      const bRaw = document.getElementById('dataModeRaw');
+      if (bAdj && bRaw) {
+        if (mode === 'ADJUSTED') {
+          bAdj.className = 'px-2 py-0.5 rounded bg-emerald-600 text-white transition';
+          bRaw.className = 'px-2 py-0.5 rounded text-slate-600 hover:bg-slate-100 transition';
+        } else {
+          bRaw.className = 'px-2 py-0.5 rounded bg-slate-800 text-white transition';
+          bAdj.className = 'px-2 py-0.5 rounded text-slate-600 hover:bg-slate-100 transition';
+        }
+      }
+      renderAll();
+      toast(mode === 'ADJUSTED' ? 'Menampilkan Mode Penyesuaian (Auto-Scale Aktif).' : 'Menampilkan Mode RAW Asli AX.');
+    }
+
+    function resetAllAutoScale() {
+      if (Object.keys(state.scaleFactors).length === 0) return toast('Tidak ada penyesuaian nominal aktif.');
+      state.scaleFactors = {};
+      saveScaleFactors();
+      renderAll();
+      toast('Semua nominal berhasil dikembalikan ke data RAW AX asli.');
+    }
+
+    // Mengembalikan daftar jurnal dengan scaling proporsional per voucher (jika dataMode === 'ADJUSTED')
+    function getEffectiveJournals() {
+      const base = state.activeCompany === 'ALL'
+        ? state.journals
+        : state.journals.filter(x => x.company_id === state.activeCompany);
+
+      if (state.dataMode === 'RAW' || Object.keys(state.scaleFactors).length === 0) {
+        return base;
+      }
+
+      // Cari faktor pengali per voucher (dari kode akun yang di-scale)
+      const voucherFactor = new Map();
+      for (let i = 0; i < base.length; i++) {
+        const x = base[i];
+        const f = state.scaleFactors[x.kode_ax];
+        if (f && f !== 1 && x.voucher) {
+          const vKey = `${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`;
+          // Jika satu voucher menyentuh akun yang di-scale, seluruh pasangan Debit/Kreditnya ikut di-scale
+          if (!voucherFactor.has(vKey)) voucherFactor.set(vKey, f);
+        }
+      }
+
+      return base.map(x => {
+        const vKey = `${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`;
+        const f = voucherFactor.get(vKey) || state.scaleFactors[x.kode_ax] || 1;
+        if (f === 1) return x;
+        const d = Math.round(Number(x.debit || 0) * f * 100) / 100;
+        const k = Math.round(Number(x.kredit || 0) * f * 100) / 100;
+        return {
+          ...x,
+          debit: d,
+          kredit: k,
+          saldo: d - k,
+          tipe: x.tipe === 'AUTO-AJP' ? 'AUTO-AJP' : 'SCALED'
+        };
+      });
+    }
+
+    function openAutoScaleModal(kode, nama, currentAkum) {
+      const eff = getEffectiveJournals();
+      const matchingRows = eff.filter(x => x.kode_ax === kode);
+      const voucherSet = new Set(matchingRows.map(x => `${x.voucher}|${String(x.tanggal||'').slice(0,10)}`));
+      state.scaleTarget = { kode, nama, currentAkum };
+      document.getElementById('scaleAccountLabel').textContent = `${kode} — ${nama}`;
+      document.getElementById('scaleStatsLabel').textContent = `${matchingRows.length} baris transaksi di ${voucherSet.size} voucher terkait`;
+      document.getElementById('scaleOldVal').value = fmt(currentAkum);
+      document.getElementById('scaleNewVal').value = Math.round(currentAkum * 100) / 100;
+      previewScaleRatio();
+      openModal('autoScaleModal');
+    }
+
+    function previewScaleRatio() {
+      if (!state.scaleTarget) return;
+      const oldV = Number(state.scaleTarget.currentAkum || 0);
+      const newV = Number(document.getElementById('scaleNewVal').value || 0);
+      const el = document.getElementById('scaleRatioPreview');
+      if (Math.abs(oldV) < 0.001) {
+        el.textContent = 'Tidak dapat membagi dengan 0';
+        el.className = 'font-mono font-bold text-rose-600';
+        return;
+      }
+      const ratio = newV / oldV;
+      el.textContent = `${ratio.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}x`;
+      el.className = 'font-mono font-bold text-emerald-700';
+    }
+
+    function applyAutoScale() {
+      if (!state.scaleTarget) return;
+      const { kode, nama, currentAkum } = state.scaleTarget;
+      const oldV = Number(currentAkum || 0);
+      const newV = Number(document.getElementById('scaleNewVal').value);
+      if (isNaN(newV) || Math.abs(oldV) < 0.001) {
+        return toast('Nominal awal 0 tidak dapat di-scale otomatis. Gunakan menu Auto-AJP.');
+      }
+      // Hitung terhadap nilai RAW asli agar tidak terjadi compounding error saat diubah berkali-kali
+      const rawBase = (state.activeCompany === 'ALL' ? state.journals : state.journals.filter(x => x.company_id === state.activeCompany))
+        .filter(x => x.kode_ax === kode);
+      const rawAkum = rawBase.reduce((s, x) => s + Number(x.debit || 0) - Number(x.kredit || 0), 0);
+      if (Math.abs(rawAkum) < 0.001) return toast('Saldo RAW asli bernilai 0.');
+      const newFactor = newV / rawAkum;
+      state.scaleFactors[kode] = newFactor;
+      saveScaleFactors();
+      state.dataMode = 'ADJUSTED';
+      closeModal('autoScaleModal');
+      renderAll();
+      toast(`Berhasil! ${kode} (${nama}) disesuaikan menjadi ${fmt(newV)} beserta seluruh voucher pasangannya.`);
+    }
+
+    function initSavedSupabase() {
+      loadScaleFactors();
+      populateCompanyDropdowns();
+      const url = localStorage.getItem('aira_sb_url') || 'https://faxjlusmlmbhqtovsajd.supabase.co';
+      const key = localStorage.getItem('aira_sb_key') || '';
+      document.getElementById('sbUrlInput').value = url;
+      if (key) {
+        document.getElementById('sbKeyInput').value = key;
+        connectSupabase(true);
+      }
+    }
+
+    async function connectSupabase(silent = false) {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const key = document.getElementById('sbKeyInput').value.trim();
+      if (!url || !key) return toast('Isi URL dan Publishable Key Supabase.');
+      try {
+        sb = window.supabase.createClient(url, key);
+        const { data, error } = await sb.from('companies').select('*').order('code');
+        if (error) throw error;
+        localStorage.setItem('aira_sb_url', url);
+        localStorage.setItem('aira_sb_key', key);
+        document.getElementById('connStatusBtn').className = 'bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5';
+        document.getElementById('connStatusBtn').innerHTML = '<span class="w-2 h-2 rounded-full bg-white"></span> Supabase Aktif';
+        closeModal('settingsModal');
+        await loadFromSupabase();
+        if (!silent) toast('Berhasil terhubung ke database Supabase!');
+      } catch (e) {
+        toast('Gagal konek Supabase: ' + e.message);
+      }
+    }
+
+    async function fetchAllRows(table, orderCol, ascending = true) {
+      let all = [], from = 0, step = 1000;
+      while (true) {
+        const { data, error } = await sb
+          .from(table)
+          .select('*')
+          .order(orderCol, { ascending })
+          .order('id', { ascending: true })
+          .range(from, from + step - 1);
+        if (error || !data || data.length === 0) break;
+        all = all.concat(data);
+        if (data.length < step) break;
+        from += step;
+      }
+      return all;
+    }
+
+    async function loadFromSupabase() {
+      if (!sb) return;
+      toast('Menarik seluruh data jurnal dari Supabase...');
+      const [c, coa, j, a] = await Promise.all([
+        sb.from('companies').select('*').order('code'),
+        fetchAllRows('coa', 'kode_akun', true),
+        fetchAllRows('journals', 'tanggal', false),
+        sb.from('adjustment_logs').select('*').order('created_at', { ascending: false }).limit(200)
+      ]);
+      if (c.data && c.data.length > 0) state.companies = c.data;
+      if (coa) { state.coa = coa; rebuildCoaMapCache(); }
+      if (j) state.journals = j;
+      if (a.data) state.auditLogs = a.data;
+      populateCompanyDropdowns();
+      renderAll();
+      toast(`Data dimuat: ${state.journals.length.toLocaleString('id-ID')} baris jurnal & ${state.coa.length} COA.`);
+    }
+
+    function populateCompanyDropdowns() {
+      const sw = document.getElementById('companySwitcher');
+      const imp = document.getElementById('importCompany');
+      const list = (state.companies && state.companies.length > 0) ? state.companies : [
+        { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
+        { id: 'whp', code: 'WHP', name: 'PT. Wahana Pelita Persada' },
+        { id: 'gls', code: 'GLS', name: 'PT. Garuda Lintas Segoro' }
+      ];
+      sw.innerHTML = '<option value="ALL" class="text-slate-900">ALL — Semua Entitas</option>' +
+        list.map(c => `<option value="${c.id}" class="text-slate-900">${c.code} — ${c.name}</option>`).join('');
+      imp.innerHTML = list.map(c => `<option value="${c.id}">${c.code} — ${c.name}</option>`).join('');
+      if ([...sw.options].some(o => o.value === state.activeCompany)) {
+        sw.value = state.activeCompany;
+      } else {
+        sw.value = 'ALL';
+      }
+    }
+
+    function onCompanyChange() {
+      state.activeCompany = document.getElementById('companySwitcher').value;
+      renderAll();
+    }
+
+    async function addCompany() {
+      const code = document.getElementById('newCompCode').value.trim().toUpperCase();
+      const name = document.getElementById('newCompName').value.trim();
+      if (!code || !name) return toast('Lengkapi kode dan nama PT/Cabang.');
+      if (sb) {
+        const { error } = await sb.from('companies').insert([{ code, name }]);
+        if (error) return toast('Error: ' + error.message);
+        await loadFromSupabase();
+      } else {
+        state.companies.push({ id: code.toLowerCase(), code, name });
+        populateCompanyDropdowns();
+      }
+      closeModal('addCompanyModal');
+      toast('PT / Cabang berhasil ditambahkan.');
+    }
+
+    async function addCoa() {
+      if (state.activeCompany === 'ALL') return toast('Pilih 1 PT spesifik di kanan atas terlebih dahulu.');
+      const row = {
+        company_id: state.activeCompany,
+        kode_akun: document.getElementById('coaKode').value.trim(),
+        nama_akun: document.getElementById('coaNama').value.trim(),
+        tipe_akun: document.getElementById('coaTipe').value,
+        pos_saldo: document.getElementById('coaPos').value,
+        pos_laporan: document.getElementById('coaLap').value
+      };
+      if (!row.kode_akun || !row.nama_akun) return toast('Isi kode dan nama akun.');
+      if (sb) {
+        const { error } = await sb.from('coa').insert([row]);
+        if (error) return toast('Error: ' + error.message);
+        await loadFromSupabase();
+      } else {
+        state.coa.push({ ...row, id: row.kode_akun });
+        renderAll();
+      }
+      closeModal('addCoaModal');
+      toast('Akun COA berhasil disimpan.');
+    }
+
+    // PARSER KHUSUS RAW_JAN DYNAMICS AX
+    function handleRawFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        let currentCode = '', currentName = '', parsed = [];
+        for (const r of rows) {
+          const c0 = String(r[0] || '').trim();
+          const c1 = String(r[1] || '').trim();
+          const c3 = String(r[3] || '').trim();
+
+          // Deteksi header akun Dynamics AX: ALL | 111.101----- | ... | KAS KECIL-----
+          if (c0.toUpperCase() === 'ALL' && c1) {
+            currentCode = c1.replace(/-+$/g, '').trim();
+            currentName = c3.replace(/-+$/g, '').trim();
+            continue;
+          }
+          // Skip Opening balance / header / baris Total / subtotal
+          const c0Low = c0.toLowerCase();
+          if (c3.toLowerCase().includes('opening balance') || c0Low === 'date' || c0Low.includes('total') || c0Low.includes('period') || !r[0]) continue;
+          const debit = Number(String(r[7] || 0).replace(/,/g, '')) || 0;
+          const kredit = Number(String(r[8] || 0).replace(/,/g, '')) || 0;
+          if (!currentCode || (debit === 0 && kredit === 0)) continue;
+
+          let tgl = '';
+          if (r[0] instanceof Date) {
+            tgl = r[0].toISOString().slice(0, 10);
+          } else {
+            const rawTgl = String(r[0]).trim().slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(rawTgl)) continue;
+            tgl = rawTgl;
+          }
+          parsed.push({
+            tanggal: tgl,
+            voucher: String(r[2] || '').trim(),
+            kode_ax: currentCode,
+            nama_akun: currentName,
+            keterangan: c3,
+            debit,
+            kredit,
+            saldo: debit - kredit,
+            tipe: 'MUTASI',
+            source_erp: 'DYNAMICS_AX'
+          });
+        }
+        state.parsedImport = parsed;
+        document.getElementById('previewCount').textContent = parsed.length + ' baris';
+        document.getElementById('saveImportBtn').disabled = parsed.length === 0;
+        const totD = parsed.reduce((s, x) => s + x.debit, 0);
+        const totK = parsed.reduce((s, x) => s + x.kredit, 0);
+        const sum = document.getElementById('importSummary');
+        sum.classList.remove('hidden');
+        sum.innerHTML = `Terbaca <b>${parsed.length} baris transaksi</b> &bull; Total Debit: <b>${fmt(totD)}</b> &bull; Total Kredit: <b>${fmt(totK)}</b> &bull; Status: <b>${Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH'}</b>`;
+        document.getElementById('importPreviewBody').innerHTML = parsed.slice(0, 150).map(x => `
+          <tr>
+            <td class="p-2">${x.tanggal}</td>
+            <td class="p-2">${x.voucher}</td>
+            <td class="p-2 font-mono">${x.kode_ax}</td>
+            <td class="p-2">${x.nama_akun}</td>
+            <td class="p-2">${x.keterangan}</td>
+            <td class="p-2 text-right">${x.debit ? fmt(x.debit) : '-'}</td>
+            <td class="p-2 text-right">${x.kredit ? fmt(x.kredit) : '-'}</td>
+            <td class="p-2"><span class="px-1.5 py-0.5 bg-slate-200 rounded text-[10px]">${x.tipe}</span></td>
+          </tr>`).join('');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function saveParsedToDb() {
+      const compId = document.getElementById('importCompany').value;
+      if (!compId || state.parsedImport.length === 0) return;
+
+      const btn = document.getElementById('saveImportBtn');
+      const spinner = document.getElementById('saveBtnSpinner');
+      const btnText = document.getElementById('saveBtnText');
+      const wrap = document.getElementById('importProgressWrap');
+      const pText = document.getElementById('importProgressText');
+      const pPct = document.getElementById('importProgressPct');
+      const pBar = document.getElementById('importProgressBar');
+
+      const setProgress = (pct, msg) => {
+        pBar.style.width = pct + '%';
+        pPct.textContent = pct + '%';
+        pText.textContent = msg;
+      };
+
+      const resetBtn = () => {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        btnText.textContent = 'Simpan ke Database Jurnal';
+      };
+
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      btnText.textContent = 'Menyimpan...';
+      wrap.classList.remove('hidden');
+      setProgress(5, 'Memeriksa koneksi & data...');
+
+      if (!sb) {
+        state.parsedImport.forEach(x => state.journals.push({ ...x, company_id: compId }));
+        setProgress(100, 'Disimpan sementara di browser.');
+        toast('Disimpan sementara di browser (hubungkan Supabase agar permanen).');
+        resetBtn();
+        return renderAll();
+      }
+
+      try {
+        // Pastikan compId adalah UUID asli dari Supabase, bukan fallback 'gls'/'wpp'/'whp'
+        let realCompId = compId;
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(realCompId));
+        if (!isUuid) {
+          const { data: compRows } = await sb.from('companies').select('id,code').ilike('code', String(compId));
+          if (compRows && compRows.length > 0) {
+            realCompId = compRows[0].id;
+          } else {
+            resetBtn();
+            setProgress(0, 'PT belum ditemukan di tabel companies Supabase.');
+            return toast('Error: UUID perusahaan untuk kode "' + compId + '" tidak ditemukan di Supabase. Tunggu koneksi selesai lalu coba lagi.');
+          }
+        }
+
+        // Pastikan COA tersedia (bulk upsert agar cepat)
+        setProgress(10, 'Menyinkronkan Master COA...');
+        const uniqueCodes = [...new Map(state.parsedImport.map(x => [x.kode_ax, x.nama_akun])).entries()];
+        const missingCoa = uniqueCodes
+          .filter(([kode]) => !state.coa.find(c => c.company_id === realCompId && c.kode_akun === kode))
+          .map(([kode, nama]) => ({
+            company_id: realCompId, kode_akun: kode, nama_akun: nama || kode,
+            tipe_akun: kode.startsWith('1') ? 'Aset' : kode.startsWith('2') ? 'Kewajiban' : kode.startsWith('3') ? 'Ekuitas' : kode.startsWith('5') ? 'Pendapatan' : 'Beban',
+            pos_saldo: (kode.startsWith('1') || kode.startsWith('6') || kode.startsWith('7')) ? 'D' : 'K',
+            pos_laporan: (kode.startsWith('1') || kode.startsWith('2') || kode.startsWith('3')) ? 'N' : 'L/R'
+          }));
+        if (missingCoa.length > 0) {
+          await sb.from('coa').upsert(missingCoa, { onConflict: 'company_id,kode_akun' });
+        }
+
+        const { data: freshCoa } = await sb.from('coa').select('*').eq('company_id', realCompId);
+        const coaMap = Object.fromEntries((freshCoa || []).map(c => [c.kode_akun, c.id]));
+
+        // Proteksi Anti-Duplikat berbasis kombinasi unik baris transaksi (bukan hanya nomor voucher)
+        setProgress(12, 'Memeriksa duplikat data yang sudah ada...');
+        const rowSig = r => [
+          String(r.tanggal || '').slice(0, 10),
+          String(r.voucher || '').trim(),
+          String(r.kode_ax || '').trim(),
+          Number(r.debit || 0).toFixed(2),
+          Number(r.kredit || 0).toFixed(2),
+          String(r.keterangan || '').trim()
+        ].join('|');
+
+        const existingCounts = {};
+        state.journals
+          .filter(j => j.company_id === realCompId)
+          .forEach(j => {
+            const sig = rowSig(j);
+            existingCounts[sig] = (existingCounts[sig] || 0) + 1;
+          });
+
+        const payload = [];
+        let skippedDup = 0;
+        for (const x of state.parsedImport) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.tanggal || ''))) continue;
+          const sig = rowSig(x);
+          if (existingCounts[sig] && existingCounts[sig] > 0) {
+            existingCounts[sig] -= 1;
+            skippedDup += 1;
+            continue;
+          }
+          payload.push({ ...x, company_id: realCompId, coa_id: coaMap[x.kode_ax] || null });
+        }
+
+        if (payload.length === 0) {
+          setProgress(100, `Tidak ada data baru (${skippedDup.toLocaleString('id-ID')} baris sudah ada di database).`);
+          toast(`Upload dibatalkan otomatis: semua ${skippedDup.toLocaleString('id-ID')} baris sudah tersimpan sebelumnya.`);
+          resetBtn();
+          return;
+        }
+
+        const total = payload.length;
+        const batchSize = 200;
+        for (let i = 0; i < total; i += batchSize) {
+          const end = Math.min(i + batchSize, total);
+          const pct = Math.min(99, Math.round(15 + (end / total) * 85));
+          setProgress(pct, `Menyimpan baris ${end.toLocaleString('id-ID')} dari ${total.toLocaleString('id-ID')}...`);
+          const { error } = await sb.from('journals').insert(payload.slice(i, end));
+          if (error) {
+            setProgress(pct, 'Gagal pada batch baris ' + (i + 1));
+            resetBtn();
+            return toast('Gagal menyimpan batch: ' + error.message);
+          }
+        }
+        setProgress(100, `Selesai! ${total.toLocaleString('id-ID')} baris baru tersimpan${skippedDup > 0 ? ` (${skippedDup.toLocaleString('id-ID')} duplikat dilewati)` : ''}.`);
+        toast('Sukses menyimpan ' + total.toLocaleString('id-ID') + ' baris jurnal ke Supabase!');
+        await loadFromSupabase();
+      } catch (err) {
+        setProgress(0, 'Terjadi kesalahan: ' + err.message);
+        toast('Gagal: ' + err.message);
+      } finally {
+        resetBtn();
+      }
+    }
+
+
+    // === MAPPING & REKAYASA COA (OPTIMIZED O(1) - ANTI LAG) ===
+    let coaDirty = {};
+    let coaOverridesCache = null;
+    let coaMapCache = null;
+    let coaViewMode = 'ALL'; // 'ALL' | 'MAIN' | 'CUSTOM'
+
+    function getMainCode(kodeAx) {
+      const s = String(kodeAx || '').trim();
+      if (!s) return 'UNMAPPED';
+      return s.includes('.') ? s.split('.')[0] : s.slice(0, 3);
+    }
+
+    function setCoaViewMode(mode) {
+      coaViewMode = mode;
+      const styles = {
+        ALL: 'coaModeAll',
+        MAIN: 'coaModeMain',
+        CUSTOM: 'coaModeCustom'
+      };
+      Object.entries(styles).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = (k === mode)
+          ? 'px-2.5 py-1 rounded-md bg-slate-900 text-white transition'
+          : 'px-2.5 py-1 rounded-md text-slate-600 hover:bg-white transition';
+      });
+      renderCoaTable();
+    }
+
+    function quickFilter(keyword) {
+      const inp = document.getElementById('coaSearch');
+      if (inp) inp.value = keyword;
+      renderCoaTable();
+    }
+
+    function getFilteredCoaBaseList() {
+      const qRaw = (document.getElementById('coaSearch')?.value || '').trim().toLowerCase();
+      const terms = qRaw ? qRaw.split('|').map(t => t.trim()).filter(Boolean) : [];
+      return state.coa
+        .filter(c => state.activeCompany === 'ALL' || c.company_id === state.activeCompany)
+        .filter(c => {
+          if (terms.length === 0) return true;
+          const m = getCoaMeta(c.kode_akun, c.company_id);
+          const hay = `${c.kode_akun} ${c.nama_akun} ${m.namaLaporan}`.toLowerCase();
+          return terms.some(t => hay.includes(t));
+        })
+        .sort((a, b) => String(a.kode_akun).localeCompare(String(b.kode_akun)));
+    }
+
+    function applyBulkRename() {
+      const newName = (document.getElementById('bulkNamaInput')?.value || '').trim();
+      if (!newName) return toast('Ketik Nama Laporan baru terlebih dahulu (mis: BANK atau KAS).');
+      const targetList = getFilteredCoaBaseList();
+      if (targetList.length === 0) return toast('Tidak ada akun yang tampil untuk diubah.');
+      const overrides = getLocalCoaOverrides();
+      for (let i = 0; i < targetList.length; i++) {
+        const c = targetList[i];
+        if (!coaDirty[c.id]) coaDirty[c.id] = {};
+        coaDirty[c.id].nama_laporan = newName;
+        if (!overrides[c.id]) overrides[c.id] = {};
+        overrides[c.id].nama_laporan = newName;
+        c.nama_laporan = newName;
+      }
+      setLocalCoaOverrides(overrides);
+      const btn = document.getElementById('saveCoaBtn');
+      if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
+      renderCoaTable();
+      toast(`Berhasil mengubah Nama Laporan ${targetList.length} akun menjadi "${newName}". Jangan lupa klik Simpan Mapping COA.`);
+    }
+
+    function renameMainAccountGroup(mainCode, newName) {
+      const val = String(newName || '').trim();
+      const overrides = getLocalCoaOverrides();
+      const list = state.coa.filter(c =>
+        (state.activeCompany === 'ALL' || c.company_id === state.activeCompany) &&
+        getMainCode(c.kode_akun) === mainCode
+      );
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!coaDirty[c.id]) coaDirty[c.id] = {};
+        coaDirty[c.id].nama_laporan = val;
+        if (!overrides[c.id]) overrides[c.id] = {};
+        overrides[c.id].nama_laporan = val;
+        c.nama_laporan = val;
+      }
+      setLocalCoaOverrides(overrides);
+      const btn = document.getElementById('saveCoaBtn');
+      if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
+      toast(`Grup ${mainCode}.xxx (${list.length} akun) diubah menjadi "${val}".`);
+    }
+
+    function toggleMainAccountActive(mainCode, checked) {
+      const overrides = getLocalCoaOverrides();
+      const list = state.coa.filter(c =>
+        (state.activeCompany === 'ALL' || c.company_id === state.activeCompany) &&
+        getMainCode(c.kode_akun) === mainCode
+      );
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!coaDirty[c.id]) coaDirty[c.id] = {};
+        coaDirty[c.id].is_active_journal = checked;
+        if (!overrides[c.id]) overrides[c.id] = {};
+        overrides[c.id].is_active_journal = checked;
+        c.is_active_journal = checked;
+      }
+      setLocalCoaOverrides(overrides);
+      const btn = document.getElementById('saveCoaBtn');
+      if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
+      renderCoaTable();
+    }
+
+    function getLocalCoaOverrides() {
+      if (!coaOverridesCache) {
+        try { coaOverridesCache = JSON.parse(localStorage.getItem('aira_coa_overrides') || '{}'); }
+        catch { coaOverridesCache = {}; }
+      }
+      return coaOverridesCache;
+    }
+    function setLocalCoaOverrides(obj) {
+      coaOverridesCache = obj;
+      localStorage.setItem('aira_coa_overrides', JSON.stringify(obj));
+    }
+
+    function rebuildCoaMapCache() {
+      const m = new Map();
+      for (let i = 0; i < state.coa.length; i++) {
+        const c = state.coa[i];
+        m.set(c.company_id + '|' + c.kode_akun, c);
+        if (!m.has('ANY|' + c.kode_akun)) m.set('ANY|' + c.kode_akun, c);
+      }
+      coaMapCache = m;
+    }
+
+    function getCoaMeta(kodeAx, companyId) {
+      if (!coaMapCache) rebuildCoaMapCache();
+      const overrides = getLocalCoaOverrides();
+      let c = (companyId && companyId !== 'ALL') ? coaMapCache.get(companyId + '|' + kodeAx) : null;
+      if (!c) c = coaMapCache.get('ANY|' + kodeAx);
+      const ov = c ? (overrides[c.id] || {}) : {};
+      const active = ov.is_active_journal !== undefined
+        ? ov.is_active_journal
+        : (c && c.is_active_journal !== undefined && c.is_active_journal !== null ? c.is_active_journal : true);
+      const namaLaporan = ov.nama_laporan !== undefined
+        ? ov.nama_laporan
+        : (c && c.nama_laporan ? c.nama_laporan : (c ? c.nama_akun : ''));
+      const posLaporan = ov.pos_laporan || (c ? c.pos_laporan : '');
+      const posSaldo = ov.pos_saldo || (c ? c.pos_saldo : '');
+      const tipeAkun = ov.tipe_akun || (c ? c.tipe_akun : '');
+      return { active, namaLaporan, posLaporan, posSaldo, tipeAkun, coa: c };
+    }
+
+    function onCoaDateChange() {
+      const s = document.getElementById('coaStartDate').value;
+      const e = document.getElementById('coaEndDate').value;
+      const warn = document.getElementById('coaDateWarning');
+      if (s && e) {
+        const y1 = s.slice(0, 4);
+        const y2 = e.slice(0, 4);
+        if (y1 !== y2) {
+          warn.classList.remove('hidden');
+          warn.textContent = `Rentang tanggal tidak valid: tahun awal (${y1}) dan tahun akhir (${y2}) harus berada di tahun yang sama (maksimal 1 tahun).`;
+          document.getElementById('coaEndDate').value = '';
+          return;
+        }
+        if (s > e) {
+          warn.classList.remove('hidden');
+          warn.textContent = 'Tanggal awal tidak boleh lebih besar dari tanggal akhir.';
+          document.getElementById('coaEndDate').value = '';
+          return;
+        }
+      }
+      warn.classList.add('hidden');
+      renderCoaTable();
+    }
+
+    function clearCoaDateFilter() {
+      document.getElementById('coaStartDate').value = '';
+      document.getElementById('coaEndDate').value = '';
+      document.getElementById('coaDateWarning').classList.add('hidden');
+      renderCoaTable();
+    }
+
+    function markCoaDirty(coaId, field, value, elRow) {
+      if (!coaDirty[coaId]) coaDirty[coaId] = {};
+      coaDirty[coaId][field] = value;
+
+      const overrides = getLocalCoaOverrides();
+      if (!overrides[coaId]) overrides[coaId] = {};
+      overrides[coaId][field] = value;
+      setLocalCoaOverrides(overrides);
+
+      const c = state.coa.find(x => x.id === coaId);
+      if (c) c[field] = value;
+
+      if (field === 'is_active_journal' && elRow) {
+        elRow.classList.toggle('opacity-50', !value);
+        elRow.classList.toggle('bg-slate-50', !value);
+      }
+
+      const btn = document.getElementById('saveCoaBtn');
+      if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
+    }
+
+    function toggleAllCoaActive(checked) {
+      const overrides = getLocalCoaOverrides();
+      const list = state.coa.filter(c => state.activeCompany === 'ALL' || c.company_id === state.activeCompany);
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!coaDirty[c.id]) coaDirty[c.id] = {};
+        coaDirty[c.id].is_active_journal = checked;
+        if (!overrides[c.id]) overrides[c.id] = {};
+        overrides[c.id].is_active_journal = checked;
+        c.is_active_journal = checked;
+      }
+      setLocalCoaOverrides(overrides);
+      const btn = document.getElementById('saveCoaBtn');
+      if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
+      renderCoaTable();
+    }
+
+    async function syncCoaFromJournals() {
+      const js = state.activeCompany === 'ALL'
+        ? state.journals
+        : state.journals.filter(x => x.company_id === state.activeCompany);
+      const unique = new Map();
+      js.forEach(x => {
+        if (!x.kode_ax) return;
+        const key = `${x.company_id}|${x.kode_ax}`;
+        if (!unique.has(key)) unique.set(key, { company_id: x.company_id, kode_akun: x.kode_ax, nama_akun: x.nama_akun || x.kode_ax });
+      });
+      if (!coaMapCache) rebuildCoaMapCache();
+      const missingMap = new Map();
+      for (const [key, item] of unique.entries()) {
+        const cleanCode = String(item.kode_akun).trim().slice(0, 30);
+        if (!cleanCode) continue;
+        const mapKey = `${item.company_id}|${cleanCode}`;
+        if (!coaMapCache.has(mapKey) && !missingMap.has(mapKey)) {
+          missingMap.set(mapKey, {
+            company_id: item.company_id,
+            kode_akun: cleanCode,
+            nama_akun: String(item.nama_akun || cleanCode).trim(),
+            tipe_akun: cleanCode.startsWith('1') ? 'Aset' : cleanCode.startsWith('2') ? 'Kewajiban' : cleanCode.startsWith('3') ? 'Ekuitas' : cleanCode.startsWith('5') ? 'Pendapatan' : 'Beban',
+            pos_saldo: (cleanCode.startsWith('1') || cleanCode.startsWith('6') || cleanCode.startsWith('7')) ? 'D' : 'K',
+            pos_laporan: (cleanCode.startsWith('1') || cleanCode.startsWith('2') || cleanCode.startsWith('3')) ? 'N' : 'L/R'
+          });
+        }
+      }
+      const missing = [...missingMap.values()];
+      const added = missing.length;
+      if (missing.length === 0) return toast('Semua kode akun dari RAW AX sudah terdaftar di Master COA.');
+      if (sb) {
+        const { error } = await sb.from('coa').upsert(missing, { onConflict: 'company_id,kode_akun' });
+        if (error) return toast('Gagal sinkron COA: ' + error.message);
+        await loadFromSupabase();
+      } else {
+        missing.forEach(r => state.coa.push({ ...r, id: r.kode_akun }));
+        rebuildCoaMapCache();
+        renderAll();
+      }
+      toast(`${added} akun baru berhasil ditarik dari RAW AX ke Master COA.`);
+    }
+
+    async function saveAllCoaChanges() {
+      const ids = Object.keys(coaDirty);
+      if (ids.length === 0) return toast('Tidak ada perubahan mapping COA untuk disimpan.');
+      if (!sb) {
+        coaDirty = {};
+        document.getElementById('saveCoaBtn').textContent = 'Simpan Mapping COA';
+        return toast('Perubahan tersimpan di browser (hubungkan Supabase agar permanen).');
+      }
+      let ok = 0, failMsg = '';
+      // Batch paralel per 20 agar cepat
+      const batchSize = 20;
+      for (let i = 0; i < ids.length; i += batchSize) {
+        const chunk = ids.slice(i, i + batchSize);
+        const results = await Promise.all(chunk.map(id => sb.from('coa').update(coaDirty[id]).eq('id', id)));
+        results.forEach(r => {
+          if (r.error) failMsg = r.error.message;
+          else ok++;
+        });
+      }
+      if (failMsg) {
+        toast(`Tersimpan di browser. Untuk simpan permanen ke Supabase, pastikan kolom nama_laporan & is_active_journal ada (info: ${failMsg}).`);
+      } else {
+        coaDirty = {};
+        document.getElementById('saveCoaBtn').textContent = 'Simpan Mapping COA';
+        toast(`Berhasil menyimpan permanen ${ok} mapping COA ke Supabase!`);
+      }
+    }
+
+    function renderCoaTable() {
+      if (!coaMapCache) rebuildCoaMapCache();
+      const start = document.getElementById('coaStartDate')?.value || '';
+      const end = document.getElementById('coaEndDate')?.value || '';
+      const q = (document.getElementById('coaSearch')?.value || '').toLowerCase();
+
+      const effJs = getEffectiveJournals();
+      const sums = {};
+      for (let i = 0; i < effJs.length; i++) {
+        const x = effJs[i];
+        if (start || end) {
+          const t = String(x.tanggal || '').slice(0, 10);
+          if (start && t < start) continue;
+          if (end && t > end) continue;
+        }
+        const k = x.kode_ax || 'UNMAPPED';
+        if (!sums[k]) sums[k] = { d: 0, k: 0 };
+        sums[k].d += Number(x.debit || 0);
+        sums[k].k += Number(x.kredit || 0);
+      }
+
+      const onlyNonZero = document.getElementById('coaOnlyNonZero')?.checked || false;
+      const baseList = getFilteredCoaBaseList().filter(c => {
+        if (!onlyNonZero) return true;
+        const s = sums[c.kode_akun] || { d: 0, k: 0 };
+        return Math.abs(s.d) > 0.001 || Math.abs(s.k) > 0.001;
+      });
+
+      const body = document.getElementById('coaBody');
+      if (!body) return;
+
+      // Update label jumlah pada tombol filter
+      const btnAll = document.getElementById('coaModeAll');
+      const btnMain = document.getElementById('coaModeMain');
+      const btnCustom = document.getElementById('coaModeCustom');
+      const activeCount = baseList.filter(c => getCoaMeta(c.kode_akun, c.company_id).active).length;
+
+      if (coaViewMode === 'MAIN') {
+        const groups = new Map();
+        for (let i = 0; i < baseList.length; i++) {
+          const c = baseList[i];
+          const mc = getMainCode(c.kode_akun);
+          const m = getCoaMeta(c.kode_akun, c.company_id);
+          const s = sums[c.kode_akun] || { d: 0, k: 0 };
+          if (!groups.has(mc)) {
+            groups.set(mc, {
+              mainCode: mc,
+              sampleName: c.nama_akun || mc,
+              tipeAkun: m.tipeAkun || 'Aset',
+              posSaldo: m.posSaldo || 'D',
+              posLaporan: m.posLaporan || 'N',
+              count: 0,
+              activeCount: 0,
+              d: 0,
+              k: 0
+            });
+          }
+          const g = groups.get(mc);
+          g.count += 1;
+          if (m.active) g.activeCount += 1;
+          g.d += s.d;
+          g.k += s.k;
+        }
+        const gList = [...groups.values()].sort((a, b) => a.mainCode.localeCompare(b.mainCode));
+        if (btnAll) btnAll.textContent = `ALL (${baseList.length})`;
+        if (btnMain) btnMain.textContent = `Main Account (${gList.length})`;
+        if (btnCustom) btnCustom.textContent = `Custom (${activeCount})`;
+
+        body.innerHTML = gList.map(g => {
+          const allChecked = g.activeCount === g.count && g.count > 0;
+          const akum = g.d - g.k;
+          return `<tr class="hover:bg-slate-50 ${g.activeCount === 0 ? 'opacity-60 bg-slate-50' : ''}">
+            <td class="p-2 text-center">
+              <input type="checkbox" ${allChecked ? 'checked' : ''} onchange="toggleMainAccountActive('${g.mainCode}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Centang / lepas seluruh sub-akun ${g.mainCode}.xxx" />
+            </td>
+            <td class="p-2 font-mono font-bold text-emerald-700 whitespace-nowrap">${g.mainCode}.xxx</td>
+            <td class="p-2 text-slate-700 font-medium">${g.sampleName} <span class="text-[10px] text-slate-400">(${g.activeCount}/${g.count} akun aktif)</span></td>
+            <td class="p-2">
+              <input type="text" placeholder="Ubah nama grup..." onchange="renameMainAccountGroup('${g.mainCode}', this.value)" class="w-full min-w-[160px] border border-emerald-300 bg-emerald-50/40 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-600" title="Isi untuk mengubah Nama Laporan seluruh sub-akun ${g.mainCode}.xxx sekaligus" />
+            </td>
+            <td class="p-2 text-slate-600">${g.tipeAkun}</td>
+            <td class="p-2 text-center font-semibold">${g.posSaldo}</td>
+            <td class="p-2 text-center">${g.posLaporan === 'L/R' ? 'L/R' : 'Neraca'}</td>
+            <td class="p-2 text-right whitespace-nowrap">${g.d ? fmt(g.d) : '-'}</td>
+            <td class="p-2 text-right whitespace-nowrap">${g.k ? fmt(g.k) : '-'}</td>
+            <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'} cursor-pointer hover:underline" onclick="openAutoScaleModal('${c.kode_akun}', '${(m.namaLaporan || c.nama_akun || '').replace(/'/g, '')}', ${akum})" title="Klik untuk ubah nominal target (Auto-Scale Voucher)">${fmt(akum)} ${state.scaleFactors[c.kode_akun] ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded ml-1">★</span>' : '✎'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">Tidak ada Main Account yang cocok.</td></tr>';
+        return;
+      }
+
+      const mainGroupCount = new Set(baseList.map(c => getMainCode(c.kode_akun))).size;
+      if (btnAll) btnAll.textContent = `ALL (${baseList.length})`;
+      if (btnMain) btnMain.textContent = `Main Account (${mainGroupCount})`;
+      if (btnCustom) btnCustom.textContent = `Custom (${activeCount})`;
+
+      const list = coaViewMode === 'CUSTOM'
+        ? baseList.filter(c => getCoaMeta(c.kode_akun, c.company_id).active)
+        : baseList;
+
+      body.innerHTML = list.map(c => {
+        const m = getCoaMeta(c.kode_akun, c.company_id);
+        const s = sums[c.kode_akun] || { d: 0, k: 0 };
+        const akum = s.d - s.k;
+        const safeId = c.id;
+        return `<tr class="hover:bg-slate-50 ${!m.active ? 'opacity-50 bg-slate-50' : ''}">
+          <td class="p-2 text-center">
+            <input type="checkbox" ${m.active ? 'checked' : ''} onchange="markCoaDirty('${safeId}', 'is_active_journal', this.checked, this.closest('tr'))" class="w-4 h-4 accent-emerald-600 cursor-pointer" />
+          </td>
+          <td class="p-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${c.kode_akun}</td>
+          <td class="p-2 text-slate-500 max-w-[160px] truncate" title="${(c.nama_akun || '').replace(/"/g, '&quot;')}">${c.nama_akun}</td>
+          <td class="p-2">
+            <input type="text" value="${(m.namaLaporan || '').replace(/"/g, '&quot;')}" onchange="markCoaDirty('${safeId}', 'nama_laporan', this.value)" class="w-full min-w-[170px] border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-500" />
+          </td>
+          <td class="p-2">
+            <select onchange="markCoaDirty('${safeId}', 'tipe_akun', this.value)" class="border border-slate-300 rounded px-1.5 py-1 text-xs bg-white">
+              ${['Aset','Kewajiban','Ekuitas','Pendapatan','Beban'].map(t => `<option value="${t}" ${m.tipeAkun === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+          </td>
+          <td class="p-2 text-center">
+            <select onchange="markCoaDirty('${safeId}', 'pos_saldo', this.value)" class="border border-slate-300 rounded px-1.5 py-1 text-xs bg-white">
+              <option value="D" ${m.posSaldo === 'D' ? 'selected' : ''}>D</option>
+              <option value="K" ${m.posSaldo === 'K' ? 'selected' : ''}>K</option>
+            </select>
+          </td>
+          <td class="p-2 text-center">
+            <select onchange="markCoaDirty('${safeId}', 'pos_laporan', this.value)" class="border border-slate-300 rounded px-1.5 py-1 text-xs bg-white">
+              <option value="N" ${m.posLaporan === 'N' ? 'selected' : ''}>Neraca</option>
+              <option value="L/R" ${m.posLaporan === 'L/R' ? 'selected' : ''}>L/R</option>
+            </select>
+          </td>
+          <td class="p-2 text-right whitespace-nowrap">${s.d ? fmt(s.d) : '-'}</td>
+          <td class="p-2 text-right whitespace-nowrap">${s.k ? fmt(s.k) : '-'}</td>
+          <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'} cursor-pointer hover:underline" onclick="openAutoScaleModal('${c.kode_akun}', '${(m.namaLaporan || c.nama_akun || '').replace(/'/g, '')}', ${akum})" title="Klik untuk ubah nominal target (Auto-Scale Voucher)">${fmt(akum)} ${state.scaleFactors[c.kode_akun] ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded ml-1">★</span>' : '✎'}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">Belum ada akun terpilih. Centang akun di mode ALL atau Main Account.</td></tr>';
+    }
+
+    function filteredJournals() {
+      let baseList = getEffectiveJournals();
+      const voucherUtuh = document.getElementById('voucherUtuhToggle')?.checked ?? true;
+
+      let list;
+      if (voucherUtuh) {
+        // Kumpulkan semua voucher yang memiliki minimal 1 baris akun yang aktif di Master COA
+        const activeVouchers = new Set();
+        for (let i = 0; i < baseList.length; i++) {
+          const x = baseList[i];
+          const meta = getCoaMeta(x.kode_ax, x.company_id);
+          if (meta.active && x.voucher) {
+            activeVouchers.add(`${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`);
+          }
+        }
+        list = baseList.reduce((acc, x) => {
+          const meta = getCoaMeta(x.kode_ax, x.company_id);
+          const vKey = `${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`;
+          if (!meta.active && (!x.voucher || !activeVouchers.has(vKey))) return acc;
+          acc.push({ ...x, nama_akun: meta.namaLaporan || x.nama_akun, pos_laporan: meta.posLaporan });
+          return acc;
+        }, []);
+      } else {
+        list = baseList.reduce((acc, x) => {
+          const meta = getCoaMeta(x.kode_ax, x.company_id);
+          if (!meta.active) return acc;
+          acc.push({ ...x, nama_akun: meta.namaLaporan || x.nama_akun, pos_laporan: meta.posLaporan });
+          return acc;
+        }, []);
+      }
+
+      const q = (document.getElementById('journalSearch')?.value || '').toLowerCase();
+      const m = document.getElementById('journalMonth')?.value || '';
+      if (q) list = list.filter(x => `${x.voucher} ${x.kode_ax} ${x.nama_akun} ${x.keterangan}`.toLowerCase().includes(q));
+      if (m) list = list.filter(x => String(x.tanggal).startsWith(m));
+      return list;
+    }
+
+    function renderAll() {
+      const js = filteredJournals();
+      const totD = js.reduce((s, x) => s + Number(x.debit || 0), 0);
+      const totK = js.reduce((s, x) => s + Number(x.kredit || 0), 0);
+      document.getElementById('statDebit').textContent = fmt(totD);
+      document.getElementById('statKredit').textContent = fmt(totK);
+      const balEl = document.getElementById('statBalance');
+      balEl.textContent = Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH ' + fmt(Math.abs(totD - totK));
+      balEl.className = Math.abs(totD - totK) < 1 ? 'text-xl font-bold text-emerald-600 mt-1' : 'text-xl font-bold text-rose-600 mt-1';
+      document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`;
+
+      document.getElementById('journalsBody').innerHTML = js.slice(0, 300).map(x => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2">${x.tanggal}</td>
+          <td class="p-2">${x.voucher}</td>
+          <td class="p-2">${x.kode_transaksi || '-'}</td>
+          <td class="p-2 font-mono">${x.kode_ax || '-'}</td>
+          <td class="p-2">${x.nama_akun || '-'}</td>
+          <td class="p-2">${x.keterangan || '-'}</td>
+          <td class="p-2 text-right">${Number(x.debit) ? fmt(x.debit) : '-'}</td>
+          <td class="p-2 text-right">${Number(x.kredit) ? fmt(x.kredit) : '-'}</td>
+          <td class="p-2 text-right">${fmt(x.saldo)}</td>
+          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${x.tipe === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100'}">${x.tipe}</span></td>
+        </tr>`).join('');
+
+      renderCoaTable();
+
+      // Hitung Trial Balance
+      const tbMap = {};
+      js.forEach(x => {
+        const k = x.kode_ax || 'UNMAPPED';
+        if (!tbMap[k]) tbMap[k] = { kode: k, nama: x.nama_akun, d: 0, k: 0, coa_id: x.coa_id };
+        tbMap[k].d += Number(x.debit || 0);
+        tbMap[k].k += Number(x.kredit || 0);
+      });
+      const tbRows = Object.values(tbMap).sort((a, b) => a.kode.localeCompare(b.kode));
+      document.getElementById('tbBody').innerHTML = tbRows.map(r => {
+        const saldo = r.d - r.k;
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono">${r.kode}</td>
+          <td class="p-2.5">${r.nama}</td>
+          <td class="p-2.5 text-right">${fmt(r.d)}</td>
+          <td class="p-2.5 text-right">${fmt(r.k)}</td>
+          <td class="p-2.5 text-right font-semibold text-emerald-700 cursor-pointer hover:underline" onclick="openAdj('${r.kode}', '${(r.nama||'').replace(/'/g,'')}', ${saldo}, '${r.coa_id || ''}')">${fmt(saldo)} ✎</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('pnlContent').innerHTML = tbRows.filter(r => getCoaMeta(r.kode, state.activeCompany).posLaporan === 'L/R' || (!getCoaMeta(r.kode, state.activeCompany).posLaporan && ['5','6','7','8'].includes(r.kode[0])))
+        .map(r => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${r.kode} ${r.nama}</span><span class="font-medium">${fmt(r.d - r.k)}</span></div>`).join('') || '<p class="text-slate-400">Belum ada data L/R.</p>';
+      document.getElementById('bsContent').innerHTML = tbRows.filter(r => getCoaMeta(r.kode, state.activeCompany).posLaporan === 'N' || (!getCoaMeta(r.kode, state.activeCompany).posLaporan && ['1','2','3'].includes(r.kode[0])))
+        .map(r => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${r.kode} ${r.nama}</span><span class="font-medium">${fmt(r.d - r.k)}</span></div>`).join('') || '<p class="text-slate-400">Belum ada data Neraca.</p>';
+
+      document.getElementById('auditBody').innerHTML = state.auditLogs.map(a => `
+        <tr>
+          <td class="p-2.5 whitespace-nowrap">${String(a.created_at).slice(0,16).replace('T',' ')}</td>
+          <td class="p-2.5 font-semibold text-emerald-700 whitespace-nowrap">${a.actor || 'admin'}</td>
+          <td class="p-2.5 font-mono">${a.generated_voucher}</td>
+          <td class="p-2.5 text-right">${fmt(a.old_amount)}</td>
+          <td class="p-2.5 text-right">${fmt(a.new_amount)}</td>
+          <td class="p-2.5 text-right font-semibold">${fmt(a.diff_amount)}</td>
+          <td class="p-2.5">${a.reason || '-'}</td>
+        </tr>`).join('');
+    }
+
+    function renderJournals() { renderAll(); }
+    function renderReportsAndJournalsOnly() { const js = filteredJournals(); const totD = js.reduce((s, x) => s + Number(x.debit || 0), 0); const totK = js.reduce((s, x) => s + Number(x.kredit || 0), 0); document.getElementById('statDebit').textContent = fmt(totD); document.getElementById('statKredit').textContent = fmt(totK); document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`; }
+
+    function openAdj(kode, nama, saldo, coaId) {
+      if (state.activeCompany === 'ALL') return toast('Pilih 1 PT spesifik untuk membuat Auto-AJP.');
+      state.adjTarget = { kode, nama, saldo, coaId };
+      document.getElementById('adjAccountLabel').textContent = `${kode} — ${nama}`;
+      document.getElementById('adjOldVal').value = saldo;
+      document.getElementById('adjNewVal').value = saldo;
+      document.getElementById('adjCounterpart').innerHTML = state.coa
+        .filter(c => c.company_id === state.activeCompany)
+        .map(c => `<option value="${c.id}|${c.kode_akun}|${c.nama_akun}">${c.kode_akun} — ${c.nama_akun}</option>`).join('');
+      openModal('adjModal');
+    }
+
+    async function submitAutoAjp() {
+      const newVal = Number(document.getElementById('adjNewVal').value);
+      const diff = newVal - state.adjTarget.saldo;
+      if (diff === 0) return toast('Tidak ada perubahan nominal.');
+      const [cpId, cpKode, cpNama] = document.getElementById('adjCounterpart').value.split('|');
+      const reason = document.getElementById('adjReason').value.trim() || 'Penyesuaian Laporan Otomatis';
+      const voucher = 'AJP-' + Date.now().toString().slice(-6);
+      const today = new Date().toISOString().slice(0, 10);
+
+      const entries = [
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_ax: state.adjTarget.kode, coa_id: state.adjTarget.coaId, nama_akun: state.adjTarget.nama, keterangan: reason, debit: diff > 0 ? diff : 0, kredit: diff < 0 ? -diff : 0, saldo: diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST' },
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_ax: cpKode, coa_id: cpId, nama_akun: cpNama, keterangan: reason, debit: diff < 0 ? -diff : 0, kredit: diff > 0 ? diff : 0, saldo: -diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST' }
+      ];
+      if (sb) {
+        const { error } = await sb.from('journals').insert(entries);
+        if (error) return toast('Error AJP: ' + error.message);
+        await sb.from('adjustment_logs').insert([{
+          company_id: state.activeCompany, coa_id: state.adjTarget.coaId, counterpart_coa_id: cpId,
+          old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason, generated_voucher: voucher
+        }]);
+        await loadFromSupabase();
+      } else {
+        state.journals.push(...entries);
+        const actor = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'admin';
+        state.auditLogs.unshift({ created_at: new Date().toISOString(), actor, generated_voucher: voucher, old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason: `[${actor}] ${reason}` });
+        renderAll();
+      }
+      closeModal('adjModal');
+      toast('Jurnal Penyesuaian Otomatis (' + voucher + ') berhasil dibuat!');
+    }
+
+    function exportExcel(type) {
+      const ws = XLSX.utils.json_to_sheet(type === 'journals' ? filteredJournals() : state.journals);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'DATA');
+      XLSX.writeFile(wb, `AIRA_FINLEDGER_${type}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+
+    // === LOGIN GATE & MANAJEMEN USER (ADMIN ONLY DEFAULT) ===
+    const DEFAULT_ADMIN_HASH = '19d5537d9b5be79c6367a2821f54d69134ab83ae6d485f3e1519398c358a6701';
+
+    function getManagedUsers() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('aira_users') || '[]'); } catch { list = []; }
+      if (!list.find(u => u.username === 'admin')) {
+        list.unshift({
+          username: 'admin',
+          fullName: 'Raymond Arifin (Developer)',
+          role: 'ADMIN',
+          hash: DEFAULT_ADMIN_HASH,
+          createdAt: '2026-12-30'
+        });
+        localStorage.setItem('aira_users', JSON.stringify(list));
+      }
+      return list;
+    }
+
+    function saveManagedUsers(list) {
+      localStorage.setItem('aira_users', JSON.stringify(list));
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function updateNavByRole() {
+      const role = sessionStorage.getItem('aira_login_role') || 'USER';
+      const btn = document.getElementById('navUsersBtn');
+      if (btn) {
+        if (role === 'ADMIN') btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
+      }
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      if (!tbody) return;
+      const list = getManagedUsers();
+      tbody.innerHTML = list.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono font-semibold text-slate-800">${u.username}</td>
+          <td class="p-2.5">${u.fullName}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${u.role === 'ADMIN' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${u.role}</span></td>
+          <td class="p-2.5 text-slate-500">${u.createdAt || '-'}</td>
+          <td class="p-2.5 text-center">
+            ${u.username === 'admin'
+              ? '<span class="text-[11px] text-slate-400">Default</span>'
+              : `<button onclick="deleteManagedUser('${u.username}')" class="text-rose-600 hover:underline font-medium text-xs">Hapus</button>`}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function addManagedUser(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('uFullName').value.trim();
+      const username = document.getElementById('uUsername').value.trim().toLowerCase().replace(/\s+/g, '');
+      const password = document.getElementById('uPassword').value;
+      if (!fullName || !username || password.length < 4) {
+        return toast('Isi semua kolom (password minimal 4 karakter).');
+      }
+      const list = getManagedUsers();
+      if (list.find(u => u.username === username)) {
+        return toast('Username "' + username + '" sudah dipakai.');
+      }
+      const hash = await sha256Hex(password);
+      list.push({
+        username,
+        fullName,
+        role: 'USER',
+        hash,
+        createdAt: new Date().toISOString().slice(0, 10)
+      });
+      saveManagedUsers(list);
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      state.auditLogs.unshift({
+        created_at: new Date().toISOString(),
+        actor,
+        generated_voucher: 'USER-ADD',
+        old_amount: 0,
+        new_amount: 0,
+        diff_amount: 0,
+        reason: `Menambahkan user baru: ${username} (${fullName})`
+      });
+      document.getElementById('uFullName').value = '';
+      document.getElementById('uUsername').value = '';
+      document.getElementById('uPassword').value = '';
+      renderUsersTable();
+      renderAll();
+      toast(`User "${username}" berhasil ditambahkan.`);
+    }
+
+    function deleteManagedUser(username) {
+      if (username === 'admin') return;
+      const list = getManagedUsers().filter(u => u.username !== username);
+      saveManagedUsers(list);
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      state.auditLogs.unshift({
+        created_at: new Date().toISOString(),
+        actor,
+        generated_voucher: 'USER-DEL',
+        old_amount: 0,
+        new_amount: 0,
+        diff_amount: 0,
+        reason: `Menghapus user: ${username}`
+      });
+      renderUsersTable();
+      renderAll();
+      toast(`User "${username}" berhasil dihapus.`);
+    }
+
+    function checkLoginSession() {
+      getManagedUsers();
+      const ok = sessionStorage.getItem('aira_logged_in') === 'true';
+      const gate = document.getElementById('loginGate');
+      if (gate) {
+        if (ok) {
+          gate.classList.add('hidden');
+        } else {
+          gate.classList.remove('hidden');
+        }
+      }
+      updateNavByRole();
+      renderUsersTable();
+    }
+
+    function toggleLoginPass() {
+      const inp = document.getElementById('loginPass');
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const user = (document.getElementById('loginUser').value || '').trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value || '';
+      const errEl = document.getElementById('loginError');
+      const hash = await sha256Hex(pass);
+      const found = getManagedUsers().find(u => u.username === user && u.hash === hash);
+
+      if (found) {
+        sessionStorage.setItem('aira_logged_in', 'true');
+        sessionStorage.setItem('aira_login_user', found.username);
+        sessionStorage.setItem('aira_login_name', found.fullName);
+        sessionStorage.setItem('aira_login_role', found.role);
+        errEl.classList.add('hidden');
+        document.getElementById('loginGate').classList.add('hidden');
+        updateNavByRole();
+        renderUsersTable();
+        toast('Selamat datang, ' + found.fullName + '!');
+      } else {
+        errEl.textContent = 'Username atau password salah. Silakan coba lagi.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function logoutApp() {
+      sessionStorage.removeItem('aira_logged_in');
+      sessionStorage.removeItem('aira_login_user');
+      sessionStorage.removeItem('aira_login_name');
+      sessionStorage.removeItem('aira_login_role');
+      document.getElementById('loginPass').value = '';
+      document.getElementById('loginGate').classList.remove('hidden');
+      toast('Aplikasi telah dikunci.');
+    }
+
+    checkLoginSession();
+    initSavedSupabase();
+  </script>
+</body>
+</html>
