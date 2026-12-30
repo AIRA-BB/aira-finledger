@@ -406,6 +406,7 @@
               <th class="p-2.5">USERNAME</th>
               <th class="p-2.5">NAMA LENGKAP</th>
               <th class="p-2.5">ROLE</th>
+              <th class="p-2.5">SANDI</th>
               <th class="p-2.5">DIBUAT</th>
               <th class="p-2.5 text-center">AKSI</th>
             </tr>
@@ -770,6 +771,7 @@
           fullName: row.full_name,
           role: row.role || 'USER',
           hash: row.password_hash,
+          plainPass: row.password_plain || (row.username === 'admin' ? 'aira2026' : '(buat ulang)'),
           createdAt: String(row.created_at || '').slice(0, 10)
         }));
         saveManagedUsers(synced);
@@ -1630,9 +1632,16 @@
           fullName: 'Raymond Arifin (Developer)',
           role: 'ADMIN',
           hash: DEFAULT_ADMIN_HASH,
+          plainPass: 'aira2026',
           createdAt: '2026-12-30'
         });
         localStorage.setItem('aira_users', JSON.stringify(list));
+      } else {
+        const adm = list.find(u => u.username === 'admin');
+        if (adm && !adm.plainPass) {
+          adm.plainPass = 'aira2026';
+          localStorage.setItem('aira_users', JSON.stringify(list));
+        }
       }
       return list;
     }
@@ -1655,22 +1664,42 @@
       }
     }
 
+    function togglePassView(btn, rawPass) {
+      const span = btn.previousElementSibling;
+      if (span.dataset.shown === '1') {
+        span.textContent = '••••••';
+        span.dataset.shown = '0';
+        btn.textContent = 'Lihat';
+      } else {
+        span.textContent = rawPass;
+        span.dataset.shown = '1';
+        btn.textContent = 'Tutup';
+      }
+    }
+
     function renderUsersTable() {
       const tbody = document.getElementById('usersTableBody');
       if (!tbody) return;
       const list = getManagedUsers();
-      tbody.innerHTML = list.map(u => `
+      tbody.innerHTML = list.map(u => {
+        const safePass = String(u.plainPass || (u.username === 'admin' ? 'aira2026' : '(tidak tersimpan)')).replace(/'/g, "\\'");
+        return `
         <tr class="hover:bg-slate-50">
           <td class="p-2.5 font-mono font-semibold text-slate-800">${u.username}</td>
           <td class="p-2.5">${u.fullName}</td>
           <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${u.role === 'ADMIN' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${u.role}</span></td>
+          <td class="p-2.5 whitespace-nowrap">
+            <span class="font-mono text-slate-600 mr-2" data-shown="0">••••••</span>
+            <button type="button" onclick="togglePassView(this, '${safePass}')" class="text-[11px] text-emerald-700 hover:underline font-medium">Lihat</button>
+          </td>
           <td class="p-2.5 text-slate-500">${u.createdAt || '-'}</td>
           <td class="p-2.5 text-center">
             ${u.username === 'admin'
               ? '<span class="text-[11px] text-slate-400">Default</span>'
               : `<button onclick="deleteManagedUser('${u.username}')" class="text-rose-600 hover:underline font-medium text-xs">Hapus</button>`}
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
     }
 
     async function addManagedUser(e) {
@@ -1692,6 +1721,7 @@
         fullName,
         role: 'USER',
         hash,
+        plainPass: password,
         createdAt: new Date().toISOString().slice(0, 10)
       };
 
@@ -1700,7 +1730,8 @@
           username,
           full_name: fullName,
           role: 'USER',
-          password_hash: hash
+          password_hash: hash,
+          password_plain: password
         }]);
         if (error) return toast('Gagal simpan ke Supabase: ' + error.message);
         await sb.from('adjustment_logs').insert([{
