@@ -15,7 +15,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
-  <!-- LOGIN OVERLAY (CLIENT-SIDE GATE) -->
+  <!-- LOGIN OVERLAY -->
   <div id="loginGate" class="fixed inset-0 z-[100] bg-slate-950 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 text-white">
       <div class="flex items-center gap-3 mb-6">
@@ -53,7 +53,6 @@
     </div>
   </div>
 
-
   <!-- TOP BAR -->
   <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -66,7 +65,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <!-- Company Switcher -->
         <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
           <span class="text-[11px] text-slate-400 mr-2 font-medium">ENTITAS:</span>
           <select id="companySwitcher" onchange="onCompanyChange()" class="bg-transparent text-sm font-semibold text-emerald-300 focus:outline-none cursor-pointer">
@@ -105,7 +103,6 @@
 
   <!-- MAIN CONTENT -->
   <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1">
-    <!-- Toast -->
     <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm border-l-4 border-emerald-400"></div>
 
     <!-- DASHBOARD -->
@@ -251,7 +248,6 @@
           </div>
         </div>
 
-        <!-- PANEL UBAH NAMA MASSAL (BULK RENAME) -->
         <div class="flex flex-wrap items-center gap-2 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 text-xs">
           <span class="font-semibold text-emerald-800">Ubah Massal (Yang Sedang Tampil):</span>
           <input type="text" id="bulkNamaInput" placeholder="Ketik Nama Laporan (mis: BANK atau KAS)" class="border border-emerald-300 rounded-lg px-2.5 py-1 text-xs w-64 bg-white focus:outline-none focus:border-emerald-600" />
@@ -319,7 +315,7 @@
       </div>
     </section>
 
-    <!-- BUKU BESAR (SIAP DIKEMBANGKAN DI TAHAP BERIKUTNYA) -->
+    <!-- BUKU BESAR -->
     <section id="tab-ledger" class="tab-panel hidden space-y-4">
       <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <h2 class="font-bold text-base">Buku Besar (General Ledger)</h2>
@@ -385,7 +381,7 @@
     <section id="tab-users" class="tab-panel hidden space-y-4">
       <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <h2 class="font-bold text-base mb-1">Manajemen User (Khusus Admin / Developer)</h2>
-        <p class="text-xs text-slate-500 mb-4">Semua user melihat tampilan &amp; data yang sama, namun setiap perubahan akan tercatat atas nama user masing-masing di <b>Audit Log</b>.</p>
+        <p class="text-xs text-slate-500 mb-4">Semua user melihat tampilan &amp; data yang sama, namun setiap perubahan akan tercatat atas nama user masing-masing di <b>Audit Log</b>. Daftar user otomatis tersinkron ke <b>Supabase</b> saat terhubung.</p>
         <form onsubmit="addManagedUser(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap</label>
@@ -513,7 +509,7 @@
     </div>
   </div>
 
-  <!-- MODAL: AUTO-SCALE VOUCHER (PROPORTIONAL JOURNAL SCALING) -->
+  <!-- MODAL: AUTO-SCALE VOUCHER -->
   <div id="autoScaleModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
       <div>
@@ -563,8 +559,8 @@
       activeCompany: 'ALL',
       adjTarget: null,
       scaleTarget: null,
-      dataMode: 'ADJUSTED', // 'ADJUSTED' | 'RAW'
-      scaleFactors: {} // { 'kode_akun': factor } persisted in localStorage
+      dataMode: 'ADJUSTED',
+      scaleFactors: {}
     };
 
     const fmt = n => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -587,7 +583,6 @@
       });
       renderAll();
     }
-
 
     function loadScaleFactors() {
       try { state.scaleFactors = JSON.parse(localStorage.getItem('aira_scale_factors') || '{}'); }
@@ -622,7 +617,6 @@
       toast('Semua nominal berhasil dikembalikan ke data RAW AX asli.');
     }
 
-    // Mengembalikan daftar jurnal dengan scaling proporsional per voucher (jika dataMode === 'ADJUSTED')
     function getEffectiveJournals() {
       const base = state.activeCompany === 'ALL'
         ? state.journals
@@ -632,14 +626,12 @@
         return base;
       }
 
-      // Cari faktor pengali per voucher (dari kode akun yang di-scale)
       const voucherFactor = new Map();
       for (let i = 0; i < base.length; i++) {
         const x = base[i];
         const f = state.scaleFactors[x.kode_ax];
         if (f && f !== 1 && x.voucher) {
           const vKey = `${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`;
-          // Jika satu voucher menyentuh akun yang di-scale, seluruh pasangan Debit/Kreditnya ikut di-scale
           if (!voucherFactor.has(vKey)) voucherFactor.set(vKey, f);
         }
       }
@@ -696,7 +688,6 @@
       if (isNaN(newV) || Math.abs(oldV) < 0.001) {
         return toast('Nominal awal 0 tidak dapat di-scale otomatis. Gunakan menu Auto-AJP.');
       }
-      // Hitung terhadap nilai RAW asli agar tidak terjadi compounding error saat diubah berkali-kali
       const rawBase = (state.activeCompany === 'ALL' ? state.journals : state.journals.filter(x => x.company_id === state.activeCompany))
         .filter(x => x.kode_ax === kode);
       const rawAkum = rawBase.reduce((s, x) => s + Number(x.debit || 0) - Number(x.kredit || 0), 0);
@@ -728,7 +719,7 @@
       if (!url || !key) return toast('Isi URL dan Publishable Key Supabase.');
       try {
         sb = window.supabase.createClient(url, key);
-        const { data, error } = await sb.from('companies').select('*').order('code');
+        const { error } = await sb.from('companies').select('*').order('code');
         if (error) throw error;
         localStorage.setItem('aira_sb_url', url);
         localStorage.setItem('aira_sb_key', key);
@@ -761,17 +752,29 @@
 
     async function loadFromSupabase() {
       if (!sb) return;
-      toast('Menarik seluruh data jurnal dari Supabase...');
-      const [c, coa, j, a] = await Promise.all([
+      toast('Menarik seluruh data dari Supabase...');
+      const [c, coa, j, a, u] = await Promise.all([
         sb.from('companies').select('*').order('code'),
         fetchAllRows('coa', 'kode_akun', true),
         fetchAllRows('journals', 'tanggal', false),
-        sb.from('adjustment_logs').select('*').order('created_at', { ascending: false }).limit(200)
+        sb.from('adjustment_logs').select('*').order('created_at', { ascending: false }).limit(200),
+        sb.from('app_users').select('*').order('created_at', { ascending: true })
       ]);
       if (c.data && c.data.length > 0) state.companies = c.data;
       if (coa) { state.coa = coa; rebuildCoaMapCache(); }
       if (j) state.journals = j;
       if (a.data) state.auditLogs = a.data;
+      if (!u.error && u.data && u.data.length > 0) {
+        const synced = u.data.map(row => ({
+          username: row.username,
+          fullName: row.full_name,
+          role: row.role || 'USER',
+          hash: row.password_hash,
+          createdAt: String(row.created_at || '').slice(0, 10)
+        }));
+        saveManagedUsers(synced);
+        renderUsersTable();
+      }
       populateCompanyDropdowns();
       renderAll();
       toast(`Data dimuat: ${state.journals.length.toLocaleString('id-ID')} baris jurnal & ${state.coa.length} COA.`);
@@ -855,13 +858,11 @@
           const c1 = String(r[1] || '').trim();
           const c3 = String(r[3] || '').trim();
 
-          // Deteksi header akun Dynamics AX: ALL | 111.101----- | ... | KAS KECIL-----
           if (c0.toUpperCase() === 'ALL' && c1) {
             currentCode = c1.replace(/-+$/g, '').trim();
             currentName = c3.replace(/-+$/g, '').trim();
             continue;
           }
-          // Skip Opening balance / header / baris Total / subtotal
           const c0Low = c0.toLowerCase();
           if (c3.toLowerCase().includes('opening balance') || c0Low === 'date' || c0Low.includes('total') || c0Low.includes('period') || !r[0]) continue;
           const debit = Number(String(r[7] || 0).replace(/,/g, '')) || 0;
@@ -951,7 +952,6 @@
       }
 
       try {
-        // Pastikan compId adalah UUID asli dari Supabase, bukan fallback 'gls'/'wpp'/'whp'
         let realCompId = compId;
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(realCompId));
         if (!isUuid) {
@@ -961,11 +961,10 @@
           } else {
             resetBtn();
             setProgress(0, 'PT belum ditemukan di tabel companies Supabase.');
-            return toast('Error: UUID perusahaan untuk kode "' + compId + '" tidak ditemukan di Supabase. Tunggu koneksi selesai lalu coba lagi.');
+            return toast('Error: UUID perusahaan untuk kode "' + compId + '" tidak ditemukan di Supabase.');
           }
         }
 
-        // Pastikan COA tersedia (bulk upsert agar cepat)
         setProgress(10, 'Menyinkronkan Master COA...');
         const uniqueCodes = [...new Map(state.parsedImport.map(x => [x.kode_ax, x.nama_akun])).entries()];
         const missingCoa = uniqueCodes
@@ -983,7 +982,6 @@
         const { data: freshCoa } = await sb.from('coa').select('*').eq('company_id', realCompId);
         const coaMap = Object.fromEntries((freshCoa || []).map(c => [c.kode_akun, c.id]));
 
-        // Proteksi Anti-Duplikat berbasis kombinasi unik baris transaksi (bukan hanya nomor voucher)
         setProgress(12, 'Memeriksa duplikat data yang sudah ada...');
         const rowSig = r => [
           String(r.tanggal || '').slice(0, 10),
@@ -1046,12 +1044,11 @@
       }
     }
 
-
-    // === MAPPING & REKAYASA COA (OPTIMIZED O(1) - ANTI LAG) ===
+    // === MAPPING & REKAYASA COA ===
     let coaDirty = {};
     let coaOverridesCache = null;
     let coaMapCache = null;
-    let coaViewMode = 'ALL'; // 'ALL' | 'MAIN' | 'CUSTOM'
+    let coaViewMode = 'ALL';
 
     function getMainCode(kodeAx) {
       const s = String(kodeAx || '').trim();
@@ -1061,11 +1058,7 @@
 
     function setCoaViewMode(mode) {
       coaViewMode = mode;
-      const styles = {
-        ALL: 'coaModeAll',
-        MAIN: 'coaModeMain',
-        CUSTOM: 'coaModeCustom'
-      };
+      const styles = { ALL: 'coaModeAll', MAIN: 'coaModeMain', CUSTOM: 'coaModeCustom' };
       Object.entries(styles).forEach(([k, id]) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1279,7 +1272,7 @@
       });
       if (!coaMapCache) rebuildCoaMapCache();
       const missingMap = new Map();
-      for (const [key, item] of unique.entries()) {
+      for (const [, item] of unique.entries()) {
         const cleanCode = String(item.kode_akun).trim().slice(0, 30);
         if (!cleanCode) continue;
         const mapKey = `${item.company_id}|${cleanCode}`;
@@ -1318,7 +1311,6 @@
         return toast('Perubahan tersimpan di browser (hubungkan Supabase agar permanen).');
       }
       let ok = 0, failMsg = '';
-      // Batch paralel per 20 agar cepat
       const batchSize = 20;
       for (let i = 0; i < ids.length; i += batchSize) {
         const chunk = ids.slice(i, i + batchSize);
@@ -1329,7 +1321,7 @@
         });
       }
       if (failMsg) {
-        toast(`Tersimpan di browser. Untuk simpan permanen ke Supabase, pastikan kolom nama_laporan & is_active_journal ada (info: ${failMsg}).`);
+        toast(`Tersimpan di browser. Info Supabase: ${failMsg}`);
       } else {
         coaDirty = {};
         document.getElementById('saveCoaBtn').textContent = 'Simpan Mapping COA';
@@ -1341,7 +1333,6 @@
       if (!coaMapCache) rebuildCoaMapCache();
       const start = document.getElementById('coaStartDate')?.value || '';
       const end = document.getElementById('coaEndDate')?.value || '';
-      const q = (document.getElementById('coaSearch')?.value || '').toLowerCase();
 
       const effJs = getEffectiveJournals();
       const sums = {};
@@ -1368,7 +1359,6 @@
       const body = document.getElementById('coaBody');
       if (!body) return;
 
-      // Update label jumlah pada tombol filter
       const btnAll = document.getElementById('coaModeAll');
       const btnMain = document.getElementById('coaModeMain');
       const btnCustom = document.getElementById('coaModeCustom');
@@ -1415,14 +1405,14 @@
             <td class="p-2 font-mono font-bold text-emerald-700 whitespace-nowrap">${g.mainCode}.xxx</td>
             <td class="p-2 text-slate-700 font-medium">${g.sampleName} <span class="text-[10px] text-slate-400">(${g.activeCount}/${g.count} akun aktif)</span></td>
             <td class="p-2">
-              <input type="text" placeholder="Ubah nama grup..." onchange="renameMainAccountGroup('${g.mainCode}', this.value)" class="w-full min-w-[160px] border border-emerald-300 bg-emerald-50/40 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-600" title="Isi untuk mengubah Nama Laporan seluruh sub-akun ${g.mainCode}.xxx sekaligus" />
+              <input type="text" placeholder="Ubah nama grup..." onchange="renameMainAccountGroup('${g.mainCode}', this.value)" class="w-full min-w-[160px] border border-emerald-300 bg-emerald-50/40 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-600" />
             </td>
             <td class="p-2 text-slate-600">${g.tipeAkun}</td>
             <td class="p-2 text-center font-semibold">${g.posSaldo}</td>
             <td class="p-2 text-center">${g.posLaporan === 'L/R' ? 'L/R' : 'Neraca'}</td>
             <td class="p-2 text-right whitespace-nowrap">${g.d ? fmt(g.d) : '-'}</td>
             <td class="p-2 text-right whitespace-nowrap">${g.k ? fmt(g.k) : '-'}</td>
-            <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'} cursor-pointer hover:underline" onclick="openAutoScaleModal('${c.kode_akun}', '${(m.namaLaporan || c.nama_akun || '').replace(/'/g, '')}', ${akum})" title="Klik untuk ubah nominal target (Auto-Scale Voucher)">${fmt(akum)} ${state.scaleFactors[c.kode_akun] ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded ml-1">★</span>' : '✎'}</td>
+            <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(akum)}</td>
           </tr>`;
         }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">Tidak ada Main Account yang cocok.</td></tr>';
         return;
@@ -1481,7 +1471,6 @@
 
       let list;
       if (voucherUtuh) {
-        // Kumpulkan semua voucher yang memiliki minimal 1 baris akun yang aktif di Master COA
         const activeVouchers = new Set();
         for (let i = 0; i < baseList.length; i++) {
           const x = baseList[i];
@@ -1540,7 +1529,6 @@
 
       renderCoaTable();
 
-      // Hitung Trial Balance
       const tbMap = {};
       js.forEach(x => {
         const k = x.kode_ax || 'UNMAPPED';
@@ -1578,7 +1566,6 @@
     }
 
     function renderJournals() { renderAll(); }
-    function renderReportsAndJournalsOnly() { const js = filteredJournals(); const totD = js.reduce((s, x) => s + Number(x.debit || 0), 0); const totK = js.reduce((s, x) => s + Number(x.kredit || 0), 0); document.getElementById('statDebit').textContent = fmt(totD); document.getElementById('statKredit').textContent = fmt(totK); document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`; }
 
     function openAdj(kode, nama, saldo, coaId) {
       if (state.activeCompany === 'ALL') return toast('Pilih 1 PT spesifik untuk membuat Auto-AJP.');
@@ -1600,6 +1587,7 @@
       const reason = document.getElementById('adjReason').value.trim() || 'Penyesuaian Laporan Otomatis';
       const voucher = 'AJP-' + Date.now().toString().slice(-6);
       const today = new Date().toISOString().slice(0, 10);
+      const actor = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'admin';
 
       const entries = [
         { company_id: state.activeCompany, tanggal: today, voucher, kode_ax: state.adjTarget.kode, coa_id: state.adjTarget.coaId, nama_akun: state.adjTarget.nama, keterangan: reason, debit: diff > 0 ? diff : 0, kredit: diff < 0 ? -diff : 0, saldo: diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST' },
@@ -1610,12 +1598,12 @@
         if (error) return toast('Error AJP: ' + error.message);
         await sb.from('adjustment_logs').insert([{
           company_id: state.activeCompany, coa_id: state.adjTarget.coaId, counterpart_coa_id: cpId,
-          old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason, generated_voucher: voucher
+          old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff,
+          reason, generated_voucher: voucher, actor
         }]);
         await loadFromSupabase();
       } else {
         state.journals.push(...entries);
-        const actor = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'admin';
         state.auditLogs.unshift({ created_at: new Date().toISOString(), actor, generated_voucher: voucher, old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason: `[${actor}] ${reason}` });
         renderAll();
       }
@@ -1630,8 +1618,7 @@
       XLSX.writeFile(wb, `AIRA_FINLEDGER_${type}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
-
-    // === LOGIN GATE & MANAJEMEN USER (ADMIN ONLY DEFAULT) ===
+    // === LOGIN GATE & MANAJEMEN USER (SUPABASE + LOCAL FALLBACK) ===
     const DEFAULT_ADMIN_HASH = '19d5537d9b5be79c6367a2821f54d69134ab83ae6d485f3e1519398c358a6701';
 
     function getManagedUsers() {
@@ -1699,48 +1686,84 @@
         return toast('Username "' + username + '" sudah dipakai.');
       }
       const hash = await sha256Hex(password);
-      list.push({
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      const newUser = {
         username,
         fullName,
         role: 'USER',
         hash,
         createdAt: new Date().toISOString().slice(0, 10)
-      });
-      saveManagedUsers(list);
-      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
-      state.auditLogs.unshift({
-        created_at: new Date().toISOString(),
-        actor,
-        generated_voucher: 'USER-ADD',
-        old_amount: 0,
-        new_amount: 0,
-        diff_amount: 0,
-        reason: `Menambahkan user baru: ${username} (${fullName})`
-      });
+      };
+
+      if (sb) {
+        const { error } = await sb.from('app_users').insert([{
+          username,
+          full_name: fullName,
+          role: 'USER',
+          password_hash: hash
+        }]);
+        if (error) return toast('Gagal simpan ke Supabase: ' + error.message);
+        await sb.from('adjustment_logs').insert([{
+          actor,
+          generated_voucher: 'USER-ADD',
+          old_amount: 0,
+          new_amount: 0,
+          diff_amount: 0,
+          reason: `Menambahkan user baru: ${username} (${fullName})`
+        }]);
+        await loadFromSupabase();
+      } else {
+        list.push(newUser);
+        saveManagedUsers(list);
+        state.auditLogs.unshift({
+          created_at: new Date().toISOString(),
+          actor,
+          generated_voucher: 'USER-ADD',
+          old_amount: 0,
+          new_amount: 0,
+          diff_amount: 0,
+          reason: `Menambahkan user baru: ${username} (${fullName})`
+        });
+        renderUsersTable();
+        renderAll();
+      }
+
       document.getElementById('uFullName').value = '';
       document.getElementById('uUsername').value = '';
       document.getElementById('uPassword').value = '';
-      renderUsersTable();
-      renderAll();
       toast(`User "${username}" berhasil ditambahkan.`);
     }
 
-    function deleteManagedUser(username) {
+    async function deleteManagedUser(username) {
       if (username === 'admin') return;
-      const list = getManagedUsers().filter(u => u.username !== username);
-      saveManagedUsers(list);
       const actor = sessionStorage.getItem('aira_login_name') || 'admin';
-      state.auditLogs.unshift({
-        created_at: new Date().toISOString(),
-        actor,
-        generated_voucher: 'USER-DEL',
-        old_amount: 0,
-        new_amount: 0,
-        diff_amount: 0,
-        reason: `Menghapus user: ${username}`
-      });
-      renderUsersTable();
-      renderAll();
+      if (sb) {
+        const { error } = await sb.from('app_users').delete().eq('username', username);
+        if (error) return toast('Gagal hapus dari Supabase: ' + error.message);
+        await sb.from('adjustment_logs').insert([{
+          actor,
+          generated_voucher: 'USER-DEL',
+          old_amount: 0,
+          new_amount: 0,
+          diff_amount: 0,
+          reason: `Menghapus user: ${username}`
+        }]);
+        await loadFromSupabase();
+      } else {
+        const list = getManagedUsers().filter(u => u.username !== username);
+        saveManagedUsers(list);
+        state.auditLogs.unshift({
+          created_at: new Date().toISOString(),
+          actor,
+          generated_voucher: 'USER-DEL',
+          old_amount: 0,
+          new_amount: 0,
+          diff_amount: 0,
+          reason: `Menghapus user: ${username}`
+        });
+        renderUsersTable();
+        renderAll();
+      }
       toast(`User "${username}" berhasil dihapus.`);
     }
 
@@ -1749,11 +1772,8 @@
       const ok = sessionStorage.getItem('aira_logged_in') === 'true';
       const gate = document.getElementById('loginGate');
       if (gate) {
-        if (ok) {
-          gate.classList.add('hidden');
-        } else {
-          gate.classList.remove('hidden');
-        }
+        if (ok) gate.classList.add('hidden');
+        else gate.classList.remove('hidden');
       }
       updateNavByRole();
       renderUsersTable();
