@@ -90,6 +90,7 @@
       <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto py-1.5 text-xs font-medium">
         <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap">Dashboard</button>
         <button onclick="switchTab('import')" data-tab="import" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Import RAW AX / ERP</button>
+        <button onclick="switchTab('ob')" data-tab="ob" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Saldo Awal (OB)</button>
         <button onclick="switchTab('coa')" data-tab="coa" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Master COA &amp; Mapping</button>
         <button onclick="switchTab('journals')" data-tab="journals" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Jurnal Umum (10 Kolom)</button>
         <button onclick="switchTab('ledger')" data-tab="ledger" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Buku Besar</button>
@@ -138,8 +139,8 @@
             <p class="text-xs text-slate-500 mt-1">Klik tombol <b>Hubungkan Supabase</b> di kanan atas lalu tempel <i>Publishable / Anon Key</i> Anda.</p>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
-            <span class="font-bold text-emerald-700">2. Upload RAW_JAN Dynamics AX</span>
-            <p class="text-xs text-slate-500 mt-1">Masuk ke tab <b>Import RAW AX / ERP</b> untuk mengunggah file <code>raw contoh.xlsx</code> asli Anda.</p>
+            <span class="font-bold text-emerald-700">2. Upload RAW_JAN &amp; Saldo Awal</span>
+            <p class="text-xs text-slate-500 mt-1">Unggah file RAW AX di tab <b>Import RAW AX / ERP</b>, lalu input atau upload <code>TB_DES_2025</code> di tab <b>Saldo Awal (OB)</b>.</p>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
             <span class="font-bold text-emerald-700">3. Auto-AJP dari Laporan</span>
@@ -153,7 +154,7 @@
     <section id="tab-import" class="tab-panel hidden space-y-5">
       <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
         <h2 class="font-bold text-base mb-1">Import RAW Data Dynamics AX (<code>.xlsx</code> / <code>.csv</code>)</h2>
-        <p class="text-xs text-slate-500 mb-4">Mendukung <b>pilih banyak file sekaligus</b>. Otomatis mengenali format <i>grouped report</i> Dynamics AX (membersihkan akhiran <code>-----</code>, melewati baris <code>Opening balance</code>, anti-duplikat, dan menghasilkan 10 kolom jurnal).</p>
+        <p class="text-xs text-slate-500 mb-4">Mendukung <b>pilih banyak file sekaligus</b>. Otomatis mengenali format <i>grouped report</i> Dynamics AX (membersihkan akhiran <code>-----</code>, melewati baris <code>Opening balance</code>, tanpa membuang baris kembar sah dalam 1 voucher, dan anti-duplikat database).</p>
         <div class="flex flex-wrap items-center gap-3">
           <select id="importCompany" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
           <input type="file" id="rawFileInput" accept=".xlsx,.xls,.csv" multiple onchange="handleRawFile(event)" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
@@ -199,6 +200,80 @@
       </div>
     </section>
 
+    <!-- SALDO AWAL 2026 (TB_DES_2025 / OPENING BALANCE) -->
+    <section id="tab-ob" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">
+              Trial Balance Saldo Akhir Desember 2025 (Input Manual Saldo Awal 2026)
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">
+              Isi kolom <b>SALDO DEBET</b> atau <b>SALDO KREDIT</b> per 31 Des 2025 (khusus akun Neraca / Pos N). Pastikan <b>SELISIH = 0</b>, lalu klik <b>POSTING KE SALDO AWAL 2026</b>.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="cursor-pointer px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition">
+              Upload Excel TB_DES_2025
+              <input type="file" id="obExcelInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleObExcelUpload(event)" />
+            </label>
+            <button onclick="loadOpeningBalanceTable()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+              Muat Ulang dari COA
+            </button>
+            <button onclick="postOpeningBalance()" id="btnPostOb" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg shadow-sm transition">
+              POSTING KE SALDO AWAL 2026
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Total Debet (31 Des 2025)</div>
+            <div id="obTotalDebit" class="text-lg font-bold text-slate-800 mt-0.5 tabular-nums">0,00</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase">Total Kredit (31 Des 2025)</div>
+            <div id="obTotalKredit" class="text-lg font-bold text-slate-800 mt-0.5 tabular-nums">0,00</div>
+          </div>
+          <div id="obSelisihBox" class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+            <div class="text-[11px] font-semibold text-emerald-700 uppercase">Selisih (Debet - Kredit)</div>
+            <div id="obSelisih" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0,00 (BALANCE)</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+          <input type="text" id="obSearch" onkeyup="renderObTable()" placeholder="Cari kode / nama akun Neraca..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-64" />
+          <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" id="obOnlyNonZero" onchange="renderObTable()" class="rounded accent-emerald-600" />
+            Hanya tampilkan yang berisi angka
+          </label>
+        </div>
+
+        <div class="overflow-x-auto mt-3 border border-slate-200 rounded-lg max-h-[520px]">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white uppercase text-[11px] sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5 w-28">Kode Akun</th>
+                <th class="px-3 py-2.5">Nama Akun</th>
+                <th class="px-3 py-2.5 w-16 text-center">Normal</th>
+                <th class="px-3 py-2.5 w-16 text-center">Pos</th>
+                <th class="px-3 py-2.5 w-44 text-right">Saldo Debet (31 Des 2025)</th>
+                <th class="px-3 py-2.5 w-44 text-right">Saldo Kredit (31 Des 2025)</th>
+                <th class="px-3 py-2.5 w-52">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody id="obTableBody" class="divide-y divide-slate-200 bg-white tabular-nums">
+              <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-slate-400">
+                  Pilih 1 Entitas PT spesifik di pojok kanan atas, lalu klik <b>Muat Ulang dari COA</b>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- JURNAL UMUM -->
     <section id="tab-journals" class="tab-panel hidden space-y-4">
       <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
@@ -210,7 +285,10 @@
             Voucher Utuh (Anti-Selisih)
           </label>
         </div>
-        <button onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel (.xlsx)</button>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openUnbalancedModal()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Cek Voucher Selisih</button>
+          <button onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel (.xlsx)</button>
+        </div>
       </div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table class="w-full text-xs text-left">
@@ -421,6 +499,37 @@
     AIRA mini ERP &mdash; FINLEDGER &bull; Developed by <span class="font-semibold text-slate-700">Raymond Arifin</span>
   </footer>
 
+  <!-- MODAL: CEK VOUCHER SELISIH -->
+  <div id="unbalancedModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Daftar Voucher Selisih (Debit &ne; Kredit)</h3>
+          <p class="text-xs text-slate-500">Dihitung langsung oleh server SQL RPC Supabase (<code>get_unbalanced_vouchers</code>).</p>
+        </div>
+        <button onclick="closeModal('unbalancedModal')" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1">&times;</button>
+      </div>
+      <div class="overflow-x-auto max-h-96 border border-slate-200 rounded-lg">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white sticky top-0">
+            <tr>
+              <th class="p-2.5">TANGGAL</th>
+              <th class="p-2.5">VOUCHER</th>
+              <th class="p-2.5 text-center">JML BARIS</th>
+              <th class="p-2.5 text-right">TOTAL DEBIT</th>
+              <th class="p-2.5 text-right">TOTAL KREDIT</th>
+              <th class="p-2.5 text-right">SELISIH</th>
+            </tr>
+          </thead>
+          <tbody id="unbalancedBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('unbalancedModal')" class="px-4 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: SUPABASE SETTINGS -->
   <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-4">
@@ -547,6 +656,7 @@
 
   <script>
     let sb = null;
+    let obRows = [];
     let state = {
       companies: [
         { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
@@ -584,7 +694,254 @@
           ? 'tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap'
           : 'tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap';
       });
+      if (tab === 'ob') loadOpeningBalanceTable();
       renderAll();
+    }
+
+    // === CEK VOUCHER SELISIH (RPC) ===
+    async function openUnbalancedModal() {
+      openModal('unbalancedModal');
+      const body = document.getElementById('unbalancedBody');
+      body.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-500">Memeriksa voucher di Supabase...</td></tr>';
+      if (!sb) {
+        body.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-amber-600">Hubungkan Supabase terlebih dahulu.</td></tr>';
+        return;
+      }
+      const compId = state.activeCompany === 'ALL' ? null : state.activeCompany;
+      const { data, error } = await sb.rpc('get_unbalanced_vouchers', { p_company_id: compId, p_limit: 50 });
+      if (error) {
+        body.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-600">Error: ${error.message}</td></tr>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        body.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-emerald-600 font-semibold">Semua voucher BALANCE! Tidak ada selisih.</td></tr>';
+        return;
+      }
+      body.innerHTML = data.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5">${String(r.tanggal || '').slice(0, 10)}</td>
+          <td class="p-2.5 font-mono font-semibold text-slate-800">${r.voucher || '-'}</td>
+          <td class="p-2.5 text-center">${r.jml_baris}</td>
+          <td class="p-2.5 text-right">${fmt(r.total_debit)}</td>
+          <td class="p-2.5 text-right">${fmt(r.total_kredit)}</td>
+          <td class="p-2.5 text-right font-bold text-rose-600">${fmt(r.selisih)}</td>
+        </tr>`).join('');
+    }
+
+    // === SALDO AWAL 2026 (TB_DES_2025 / OB-2026) ===
+    async function loadOpeningBalanceTable() {
+      const tbody = document.getElementById('obTableBody');
+      if (!tbody) return;
+
+      if (!state.activeCompany || state.activeCompany === 'ALL') {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-amber-600 font-medium">Silakan pilih 1 Entitas PT spesifik (misal GLS) di pojok kanan atas untuk menginput Saldo Awal 2026.</td></tr>';
+        updateObTotals();
+        return;
+      }
+
+      tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat Master COA & Saldo Awal 2026...</td></tr>';
+
+      let coaList = state.coa.filter(c => c.company_id === state.activeCompany);
+      if (sb && coaList.length === 0) {
+        const { data } = await sb.from('coa').select('*').eq('company_id', state.activeCompany).order('kode_akun', { ascending: true });
+        if (data) coaList = data;
+      }
+
+      const neracaCoa = coaList
+        .filter(c => {
+          const pos = String(c.pos_laporan || '').toUpperCase().trim();
+          const kode = String(c.kode_akun || '').trim();
+          return pos === 'N' || /^[123]/.test(kode);
+        })
+        .sort((a, b) => String(a.kode_akun).localeCompare(String(b.kode_akun)));
+
+      const obMap = {};
+      if (sb) {
+        const { data: existingOb } = await sb
+          .from('journals')
+          .select('kode_ax, debit, kredit, keterangan')
+          .eq('company_id', state.activeCompany)
+          .eq('voucher', 'OB-2026');
+        (existingOb || []).forEach(r => {
+          obMap[String(r.kode_ax || '').trim()] = r;
+        });
+      }
+
+      obRows = neracaCoa.map(c => {
+        const kode = String(c.kode_akun || '').trim();
+        const found = obMap[kode];
+        return {
+          coa_id: c.id || null,
+          kode_ax: kode,
+          nama_akun: c.nama_laporan || c.nama_akun || '',
+          normal: c.pos_saldo || (/^[1]/.test(kode) ? 'D' : 'K'),
+          pos: c.pos_laporan || 'N',
+          debit: found ? Number(found.debit || 0) : 0,
+          kredit: found ? Number(found.kredit || 0) : 0,
+          keterangan: found?.keterangan || 'Saldo Akhir Des 2025'
+        };
+      });
+
+      renderObTable();
+    }
+
+    function renderObTable() {
+      const tbody = document.getElementById('obTableBody');
+      if (!tbody) return;
+      const q = (document.getElementById('obSearch')?.value || '').trim().toLowerCase();
+      const onlyNz = document.getElementById('obOnlyNonZero')?.checked || false;
+
+      const visible = obRows
+        .map((r, idx) => ({ r, idx }))
+        .filter(({ r }) => {
+          if (onlyNz && Number(r.debit) === 0 && Number(r.kredit) === 0) return false;
+          if (!q) return true;
+          return `${r.kode_ax} ${r.nama_akun}`.toLowerCase().includes(q);
+        });
+
+      if (!visible.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Tidak ada akun Neraca yang sesuai filter.</td></tr>';
+        updateObTotals();
+        return;
+      }
+
+      tbody.innerHTML = visible.map(({ r, idx }) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-1.5 font-mono font-semibold text-slate-700">${r.kode_ax}</td>
+          <td class="px-3 py-1.5 text-slate-700">${r.nama_akun}</td>
+          <td class="px-3 py-1.5 text-center font-medium">${r.normal}</td>
+          <td class="px-3 py-1.5 text-center font-medium">${r.pos}</td>
+          <td class="px-2 py-1">
+            <input type="number" step="0.01" min="0" value="${r.debit || ''}" placeholder="0"
+              onchange="obRows[${idx}].debit = Number(this.value || 0); updateObTotals();"
+              class="w-full text-right px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono" />
+          </td>
+          <td class="px-2 py-1">
+            <input type="number" step="0.01" min="0" value="${r.kredit || ''}" placeholder="0"
+              onchange="obRows[${idx}].kredit = Number(this.value || 0); updateObTotals();"
+              class="w-full text-right px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono" />
+          </td>
+          <td class="px-2 py-1">
+            <input type="text" value="${(r.keterangan || '').replace(/"/g, '&quot;')}"
+              onchange="obRows[${idx}].keterangan = this.value;"
+              class="w-full px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-600" />
+          </td>
+        </tr>`).join('');
+
+      updateObTotals();
+    }
+
+    function updateObTotals() {
+      const totalD = obRows.reduce((s, r) => s + Number(r.debit || 0), 0);
+      const totalK = obRows.reduce((s, r) => s + Number(r.kredit || 0), 0);
+      const selisih = totalD - totalK;
+
+      document.getElementById('obTotalDebit').textContent = fmt(totalD);
+      document.getElementById('obTotalKredit').textContent = fmt(totalK);
+
+      const box = document.getElementById('obSelisihBox');
+      const txt = document.getElementById('obSelisih');
+      if (Math.abs(selisih) < 0.01) {
+        box.className = 'bg-emerald-50 border border-emerald-200 rounded-lg p-3';
+        txt.className = 'text-lg font-bold text-emerald-700 mt-0.5 tabular-nums';
+        txt.textContent = '0,00 (BALANCE)';
+      } else {
+        box.className = 'bg-rose-50 border border-rose-200 rounded-lg p-3';
+        txt.className = 'text-lg font-bold text-rose-700 mt-0.5 tabular-nums';
+        txt.textContent = `${fmt(selisih)} (TIDAK BALANCE)`;
+      }
+    }
+
+    async function postOpeningBalance() {
+      if (!state.activeCompany || state.activeCompany === 'ALL') {
+        return toast('Pilih 1 entitas PT spesifik terlebih dahulu!');
+      }
+      if (!sb) return toast('Hubungkan Supabase terlebih dahulu.');
+
+      const totalD = obRows.reduce((s, r) => s + Number(r.debit || 0), 0);
+      const totalK = obRows.reduce((s, r) => s + Number(r.kredit || 0), 0);
+      if (Math.abs(totalD - totalK) >= 0.01) {
+        return toast(`Saldo Awal belum BALANCE! Selisih: ${fmt(totalD - totalK)}`);
+      }
+
+      const payload = obRows
+        .filter(r => Number(r.debit) > 0 || Number(r.kredit) > 0)
+        .map(r => ({
+          company_id: state.activeCompany,
+          coa_id: r.coa_id,
+          tanggal: '2026-01-01',
+          voucher: 'OB-2026',
+          kode_ax: r.kode_ax,
+          nama_akun: r.nama_akun,
+          debit: Number(r.debit || 0),
+          kredit: Number(r.kredit || 0),
+          saldo: Number(r.debit || 0) - Number(r.kredit || 0),
+          keterangan: r.keterangan || 'Saldo Akhir Des 2025',
+          tipe: 'SALDO_AWAL',
+          source_erp: 'OPENING_BALANCE'
+        }));
+
+      if (!payload.length) return toast('Belum ada nominal Saldo Awal yang diisi.');
+
+      const btn = document.getElementById('btnPostOb');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      await sb.from('journals')
+        .delete()
+        .eq('company_id', state.activeCompany)
+        .eq('voucher', 'OB-2026');
+
+      const { error } = await sb.from('journals').insert(payload);
+
+      btn.disabled = false;
+      btn.textContent = 'POSTING KE SALDO AWAL 2026';
+
+      if (error) {
+        toast('Gagal menyimpan Saldo Awal: ' + error.message);
+      } else {
+        toast(`Berhasil! ${payload.length} baris Saldo Awal 2026 diposting ke Supabase.`);
+        await loadFastFromSupabase();
+      }
+    }
+
+    function handleObExcelUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        const parseNum = val => {
+          if (typeof val === 'number') return val;
+          const s = String(val || '').trim();
+          if (!s || s === '-') return 0;
+          if (s.includes(',') && s.includes('.')) {
+            return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+          }
+          if (s.includes(',')) return parseFloat(s.replace(',', '.')) || 0;
+          return parseFloat(s.replace(/[^0-9.-]/g, '')) || 0;
+        };
+
+        let matched = 0;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const kode = String(r[0] || '').trim();
+          if (!kode) continue;
+          const target = obRows.find(x => x.kode_ax === kode);
+          if (target) {
+            target.debit = parseNum(r[4]);
+            target.kredit = parseNum(r[5]);
+            if (r[6]) target.keterangan = String(r[6]).trim();
+            matched++;
+          }
+        }
+        renderObTable();
+        toast(`Selesai membaca Excel! ${matched} akun berhasil dicocokkan & diisi.`);
+      };
+      reader.readAsArrayBuffer(file);
     }
 
     function loadScaleFactors() {
@@ -845,6 +1202,9 @@
       state.activeCompany = document.getElementById('companySwitcher').value;
       if (sb) loadFastFromSupabase();
       else renderAll();
+      if (!document.getElementById('tab-ob').classList.contains('hidden')) {
+        loadOpeningBalanceTable();
+      }
     }
 
     function renderAllFast() {
@@ -902,7 +1262,7 @@
       toast('Akun COA berhasil disimpan.');
     }
 
-    // PARSER MULTI-FILE RAW_JAN DYNAMICS AX + ANTI-DUPLIKAT
+    // PARSER MULTI-FILE RAW_JAN DYNAMICS AX (TANPA MEMBUANG BARIS KEMBAR SAH DALAM 1 VOUCHER)
     async function handleRawFile(event) {
       const files = Array.from(event.target.files || []);
       if (files.length === 0) return;
@@ -915,21 +1275,10 @@
 
       wrap.classList.remove('hidden');
       let parsed = [];
-      let seenInBatch = new Set();
-      let skippedBatchDup = 0;
-
-      const makeSig = r => [
-        String(r.tanggal || '').slice(0, 10),
-        String(r.voucher || '').trim(),
-        String(r.kode_ax || '').trim(),
-        Number(r.debit || 0).toFixed(2),
-        Number(r.kredit || 0).toFixed(2),
-        String(r.keterangan || '').trim()
-      ].join('|');
 
       for (let fIdx = 0; fIdx < files.length; fIdx++) {
         const file = files[fIdx];
-        const pct = Math.round(((fIdx) / files.length) * 100);
+        const pct = Math.round((fIdx / files.length) * 100);
         pBar.style.width = pct + '%';
         pPct.textContent = pct + '%';
         pText.textContent = `Membaca file (${fIdx + 1}/${files.length}): ${file.name}...`;
@@ -965,7 +1314,7 @@
             tgl = rawTgl;
           }
 
-          const item = {
+          parsed.push({
             tanggal: tgl,
             voucher: String(r[2] || '').trim(),
             kode_ax: currentCode,
@@ -976,9 +1325,7 @@
             saldo: debit - kredit,
             tipe: 'MUTASI',
             source_erp: 'DYNAMICS_AX'
-          };
-
-          parsed.push(item);
+          });
         }
       }
 
@@ -992,7 +1339,7 @@
       const totD = parsed.reduce((s, x) => s + x.debit, 0);
       const totK = parsed.reduce((s, x) => s + x.kredit, 0);
       sum.classList.remove('hidden');
-      sum.innerHTML = `Terbaca <b>${parsed.length.toLocaleString('id-ID')} baris unik</b> dari <b>${files.length} file</b>${skippedBatchDup > 0 ? ` (${skippedBatchDup.toLocaleString('id-ID')} baris duplikat antar-file dilewati)` : ''} &bull; Total Debit: <b>${fmt(totD)}</b> &bull; Total Kredit: <b>${fmt(totK)}</b> &bull; Status: <b>${Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH'}</b>`;
+      sum.innerHTML = `Terbaca <b>${parsed.length.toLocaleString('id-ID')} baris</b> dari <b>${files.length} file</b> &bull; Total Debit: <b>${fmt(totD)}</b> &bull; Total Kredit: <b>${fmt(totK)}</b> &bull; Status: <b>${Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH ' + fmt(Math.abs(totD - totK))}</b>`;
       document.getElementById('importPreviewBody').innerHTML = parsed.slice(0, 150).map(x => `
         <tr>
           <td class="p-2">${x.tanggal}</td>
@@ -1629,12 +1976,11 @@
           <td class="p-2 text-right">${Number(x.debit) ? fmt(x.debit) : '-'}</td>
           <td class="p-2 text-right">${Number(x.kredit) ? fmt(x.kredit) : '-'}</td>
           <td class="p-2 text-right">${fmt(x.saldo)}</td>
-          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${x.tipe === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100'}">${x.tipe}</span></td>
+          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${x.tipe === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : x.tipe === 'SALDO_AWAL' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100'}">${x.tipe}</span></td>
         </tr>`).join('');
 
       renderCoaTable();
 
-      // Trial Balance & Laporan (pakai ringkasan SQL RPC jika tersedia)
       const tbMap = {};
       if (sb && Object.keys(state.coaSummaryMap || {}).length > 0) {
         for (const [k, s] of Object.entries(state.coaSummaryMap)) {
