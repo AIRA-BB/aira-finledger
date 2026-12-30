@@ -129,7 +129,7 @@
       <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <h2 class="font-bold text-base mb-2">Selamat Datang di AIRA mini ERP &mdash; FINLEDGER</h2>
         <p class="text-sm text-slate-600 leading-relaxed mb-4">
-          Sistem ini sudah terhubung dengan arsitektur database Supabase PostgreSQL untuk mendukung banyak perusahaan sekaligus
+          Sistem ini sudah terhubung dengan arsitektur database Supabase PostgreSQL (optimasi SQL RPC) untuk mendukung banyak perusahaan sekaligus
           (<strong>WPP</strong>, <strong>WHP</strong>, <strong>GLS</strong>, serta cabang lainnya).
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
@@ -561,7 +561,9 @@
       adjTarget: null,
       scaleTarget: null,
       dataMode: 'ADJUSTED',
-      scaleFactors: {}
+      scaleFactors: {},
+      dashStats: { total_debit: 0, total_kredit: 0, total_rows: 0 },
+      coaSummaryMap: {}
     };
 
     const fmt = n => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -659,7 +661,7 @@
       const voucherSet = new Set(matchingRows.map(x => `${x.voucher}|${String(x.tanggal||'').slice(0,10)}`));
       state.scaleTarget = { kode, nama, currentAkum };
       document.getElementById('scaleAccountLabel').textContent = `${kode} — ${nama}`;
-      document.getElementById('scaleStatsLabel').textContent = `${matchingRows.length} baris transaksi di ${voucherSet.size} voucher terkait`;
+      document.getElementById('scaleStatsLabel').textContent = `${matchingRows.length} baris transaksi di ${voucherSet.size} voucher terkait (preview)`;
       document.getElementById('scaleOldVal').value = fmt(currentAkum);
       document.getElementById('scaleNewVal').value = Math.round(currentAkum * 100) / 100;
       previewScaleRatio();
@@ -751,19 +753,59 @@
       return all;
     }
 
+    async function loadFastFromSupabase() {
+      if (!sb) return;
+      const compId = state.activeCompany === 'ALL' ? null : state.activeCompany;
+      const start = document.getElementById('coaStartDate')?.value || null;
+      const end = document.getElementById('coaEndDate')?.value || null;
+
+      toast('Memuat ringkasan cepat dari Supabase...');
+
+      const [statsRes, coaSumRes, jRes] = await Promise.all([
+        sb.rpc('get_dashboard_stats', { p_company_id: compId }),
+        sb.rpc('get_coa_summary', { p_company_id: compId, p_start_date: start, p_end_date: end }),
+        (() => {
+          let q = sb.from('journals').select('*').order('tanggal', { ascending: false }).limit(200);
+          if (compId) q = q.eq('company_id', compId);
+          return q;
+        })()
+      ]);
+
+      if (!statsRes.error && statsRes.data && statsRes.data[0]) {
+        state.dashStats = statsRes.data[0];
+      }
+
+      const sumMap = {};
+      if (!coaSumRes.error && coaSumRes.data) {
+        for (const r of coaSumRes.data) {
+          const k = r.kode_ax || 'UNMAPPED';
+          if (!sumMap[k]) sumMap[k] = { d: 0, k: 0, akum: 0 };
+          sumMap[k].d += Number(r.total_debit || 0);
+          sumMap[k].k += Number(r.total_kredit || 0);
+          sumMap[k].akum += Number(r.akumulasi || 0);
+        }
+      }
+      state.coaSummaryMap = sumMap;
+
+      if (!jRes.error && jRes.data) {
+        state.journals = jRes.data;
+      }
+
+      renderAllFast();
+      toast(`Selesai! Total ${Number(state.dashStats.total_rows || 0).toLocaleString('id-ID')} baris jurnal terhitung instan.`);
+    }
+
     async function loadFromSupabase() {
       if (!sb) return;
-      toast('Menarik seluruh data dari Supabase...');
-      const [c, coa, j, a, u] = await Promise.all([
+      const [c, coa, a, u] = await Promise.all([
         sb.from('companies').select('*').order('code'),
         fetchAllRows('coa', 'kode_akun', true),
-        fetchAllRows('journals', 'tanggal', false),
         sb.from('adjustment_logs').select('*').order('created_at', { ascending: false }).limit(200),
         sb.from('app_users').select('*').order('created_at', { ascending: true })
       ]);
+
       if (c.data && c.data.length > 0) state.companies = c.data;
       if (coa) { state.coa = coa; rebuildCoaMapCache(); }
-      if (j) state.journals = j;
       if (a.data) state.auditLogs = a.data;
       if (!u.error && u.data && u.data.length > 0) {
         const synced = u.data.map(row => ({
@@ -778,8 +820,7 @@
         renderUsersTable();
       }
       populateCompanyDropdowns();
-      renderAll();
-      toast(`Data dimuat: ${state.journals.length.toLocaleString('id-ID')} baris jurnal & ${state.coa.length} COA.`);
+      await loadFastFromSupabase();
     }
 
     function populateCompanyDropdowns() {
@@ -802,7 +843,24 @@
 
     function onCompanyChange() {
       state.activeCompany = document.getElementById('companySwitcher').value;
-      renderAll();
+      if (sb) loadFastFromSupabase();
+      else renderAll();
+    }
+
+    function renderAllFast() {
+      const totD = Number(state.dashStats.total_debit || 0);
+      const totK = Number(state.dashStats.total_kredit || 0);
+      const totRows = Number(state.dashStats.total_rows || 0);
+
+      document.getElementById('statDebit').textContent = fmt(totD);
+      document.getElementById('statKredit').textContent = fmt(totK);
+      const balEl = document.getElementById('statBalance');
+      const diff = Math.abs(totD - totK);
+      balEl.textContent = diff < 1 ? 'BALANCE' : 'SELISIH ' + fmt(diff);
+      balEl.className = diff < 1 ? 'text-xl font-bold text-emerald-600 mt-1' : 'text-xl font-bold text-rose-600 mt-1';
+      document.getElementById('statCounts').textContent = `${totRows.toLocaleString('id-ID')} / ${state.coa.length}`;
+
+      renderAll(true);
     }
 
     async function addCompany() {
@@ -1023,7 +1081,7 @@
         const { data: freshCoa } = await sb.from('coa').select('*').eq('company_id', realCompId);
         const coaMap = Object.fromEntries((freshCoa || []).map(c => [c.kode_akun, c.id]));
 
-        setProgress(12, 'Memeriksa duplikat data yang sudah ada...');
+        setProgress(12, 'Memeriksa duplikat data yang sudah ada di Supabase...');
         const rowSig = r => [
           String(r.tanggal || '').slice(0, 10),
           String(r.voucher || '').trim(),
@@ -1034,12 +1092,21 @@
         ].join('|');
 
         const existingCounts = {};
-        state.journals
-          .filter(j => j.company_id === realCompId)
-          .forEach(j => {
+        let from = 0, step = 1000;
+        while (true) {
+          const { data: exData, error: exErr } = await sb
+            .from('journals')
+            .select('tanggal,voucher,kode_ax,debit,kredit,keterangan')
+            .eq('company_id', realCompId)
+            .range(from, from + step - 1);
+          if (exErr || !exData || exData.length === 0) break;
+          for (const j of exData) {
             const sig = rowSig(j);
             existingCounts[sig] = (existingCounts[sig] || 0) + 1;
-          });
+          }
+          if (exData.length < step) break;
+          from += step;
+        }
 
         const payload = [];
         let skippedDup = 0;
@@ -1253,14 +1320,16 @@
         }
       }
       warn.classList.add('hidden');
-      renderCoaTable();
+      if (sb) loadFastFromSupabase();
+      else renderCoaTable();
     }
 
     function clearCoaDateFilter() {
       document.getElementById('coaStartDate').value = '';
       document.getElementById('coaEndDate').value = '';
       document.getElementById('coaDateWarning').classList.add('hidden');
-      renderCoaTable();
+      if (sb) loadFastFromSupabase();
+      else renderCoaTable();
     }
 
     function markCoaDirty(coaId, field, value, elRow) {
@@ -1330,7 +1399,7 @@
       }
       const missing = [...missingMap.values()];
       const added = missing.length;
-      if (missing.length === 0) return toast('Semua kode akun dari RAW AX sudah terdaftar di Master COA.');
+      if (missing.length === 0) return toast('Semua kode akun dari preview RAW AX sudah terdaftar di Master COA.');
       if (sb) {
         const { error } = await sb.from('coa').upsert(missing, { onConflict: 'company_id,kode_akun' });
         if (error) return toast('Gagal sinkron COA: ' + error.message);
@@ -1372,23 +1441,21 @@
 
     function renderCoaTable() {
       if (!coaMapCache) rebuildCoaMapCache();
-      const start = document.getElementById('coaStartDate')?.value || '';
-      const end = document.getElementById('coaEndDate')?.value || '';
 
-      const effJs = getEffectiveJournals();
-      const sums = {};
-      for (let i = 0; i < effJs.length; i++) {
-        const x = effJs[i];
-        if (start || end) {
-          const t = String(x.tanggal || '').slice(0, 10);
-          if (start && t < start) continue;
-          if (end && t > end) continue;
-        }
-        const k = x.kode_ax || 'UNMAPPED';
-        if (!sums[k]) sums[k] = { d: 0, k: 0 };
-        sums[k].d += Number(x.debit || 0);
-        sums[k].k += Number(x.kredit || 0);
-      }
+      const sums = (sb && Object.keys(state.coaSummaryMap || {}).length > 0)
+        ? state.coaSummaryMap
+        : (() => {
+            const localSums = {};
+            const effJs = getEffectiveJournals();
+            for (let i = 0; i < effJs.length; i++) {
+              const x = effJs[i];
+              const k = x.kode_ax || 'UNMAPPED';
+              if (!localSums[k]) localSums[k] = { d: 0, k: 0 };
+              localSums[k].d += Number(x.debit || 0);
+              localSums[k].k += Number(x.kredit || 0);
+            }
+            return localSums;
+          })();
 
       const onlyNonZero = document.getElementById('coaOnlyNonZero')?.checked || false;
       const baseList = getFilteredCoaBaseList().filter(c => {
@@ -1543,16 +1610,19 @@
       return list;
     }
 
-    function renderAll() {
+    function renderAll(skipDashStats = false) {
       const js = filteredJournals();
-      const totD = js.reduce((s, x) => s + Number(x.debit || 0), 0);
-      const totK = js.reduce((s, x) => s + Number(x.kredit || 0), 0);
-      document.getElementById('statDebit').textContent = fmt(totD);
-      document.getElementById('statKredit').textContent = fmt(totK);
-      const balEl = document.getElementById('statBalance');
-      balEl.textContent = Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH ' + fmt(Math.abs(totD - totK));
-      balEl.className = Math.abs(totD - totK) < 1 ? 'text-xl font-bold text-emerald-600 mt-1' : 'text-xl font-bold text-rose-600 mt-1';
-      document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`;
+
+      if (!skipDashStats && !sb) {
+        const totD = js.reduce((s, x) => s + Number(x.debit || 0), 0);
+        const totK = js.reduce((s, x) => s + Number(x.kredit || 0), 0);
+        document.getElementById('statDebit').textContent = fmt(totD);
+        document.getElementById('statKredit').textContent = fmt(totK);
+        const balEl = document.getElementById('statBalance');
+        balEl.textContent = Math.abs(totD - totK) < 1 ? 'BALANCE' : 'SELISIH ' + fmt(Math.abs(totD - totK));
+        balEl.className = Math.abs(totD - totK) < 1 ? 'text-xl font-bold text-emerald-600 mt-1' : 'text-xl font-bold text-rose-600 mt-1';
+        document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`;
+      }
 
       document.getElementById('journalsBody').innerHTML = js.slice(0, 300).map(x => `
         <tr class="hover:bg-slate-50">
@@ -1570,13 +1640,23 @@
 
       renderCoaTable();
 
+      // Trial Balance & Laporan (pakai ringkasan SQL RPC jika tersedia)
       const tbMap = {};
-      js.forEach(x => {
-        const k = x.kode_ax || 'UNMAPPED';
-        if (!tbMap[k]) tbMap[k] = { kode: k, nama: x.nama_akun, d: 0, k: 0, coa_id: x.coa_id };
-        tbMap[k].d += Number(x.debit || 0);
-        tbMap[k].k += Number(x.kredit || 0);
-      });
+      if (sb && Object.keys(state.coaSummaryMap || {}).length > 0) {
+        for (const [k, s] of Object.entries(state.coaSummaryMap)) {
+          const meta = getCoaMeta(k, state.activeCompany);
+          if (!meta.active) continue;
+          tbMap[k] = { kode: k, nama: meta.namaLaporan || k, d: s.d, k: s.k, coa_id: meta.coa?.id || '' };
+        }
+      } else {
+        js.forEach(x => {
+          const k = x.kode_ax || 'UNMAPPED';
+          if (!tbMap[k]) tbMap[k] = { kode: k, nama: x.nama_akun, d: 0, k: 0, coa_id: x.coa_id };
+          tbMap[k].d += Number(x.debit || 0);
+          tbMap[k].k += Number(x.kredit || 0);
+        });
+      }
+
       const tbRows = Object.values(tbMap).sort((a, b) => a.kode.localeCompare(b.kode));
       document.getElementById('tbBody').innerHTML = tbRows.map(r => {
         const saldo = r.d - r.k;
@@ -1606,7 +1686,7 @@
         </tr>`).join('');
     }
 
-    function renderJournals() { renderAll(); }
+    function renderJournals() { renderAll(true); }
 
     function openAdj(kode, nama, saldo, coaId) {
       if (state.activeCompany === 'ALL') return toast('Pilih 1 PT spesifik untuk membuat Auto-AJP.');
@@ -1815,7 +1895,7 @@
           reason: `Menambahkan user baru: ${username} (${fullName})`
         });
         renderUsersTable();
-        renderAll();
+        renderAll(true);
 
         document.getElementById('uFullName').value = '';
         document.getElementById('uUsername').value = '';
@@ -1858,7 +1938,7 @@
         reason: `Menghapus user: ${username}`
       });
       renderUsersTable();
-      renderAll();
+      renderAll(true);
       toast(`User "${username}" berhasil dihapus.`);
     }
 
