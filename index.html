@@ -79,7 +79,7 @@
         <button onclick="logoutApp()" title="Keluar / Kunci Aplikasi" class="bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
           Keluar
         </button>
-        <button onclick="openModal('settingsModal')" id="connStatusBtn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+        <button onclick="openModal('settingsModal')" id="connStatusBtn" class="hidden bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
           <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Hubungkan Supabase
         </button>
       </div>
@@ -136,7 +136,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
           <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
             <span class="font-bold text-emerald-700">1. Hubungkan Supabase</span>
-            <p class="text-xs text-slate-500 mt-1">Klik tombol <b>Hubungkan Supabase</b> di kanan atas lalu tempel <i>Publishable / Anon Key</i> Anda.</p>
+            <p class="text-xs text-slate-500 mt-1">Khusus Admin: klik tombol <b>Hubungkan Supabase</b> di kanan atas lalu tempel <i>Publishable / Anon Key</i> Anda.</p>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
             <span class="font-bold text-emerald-700">2. Upload RAW_JAN &amp; Saldo Awal</span>
@@ -687,12 +687,18 @@
     const closeModal = id => document.getElementById(id).classList.add('hidden');
 
     function switchTab(tab) {
+      if (tab === 'users' && (sessionStorage.getItem('aira_login_role') || 'USER') !== 'ADMIN') {
+        return toast('Akses ditolak: menu Manajemen User khusus Admin / Developer.');
+      }
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('tab-' + tab).classList.remove('hidden');
       document.querySelectorAll('.tab-btn').forEach(b => {
-        b.className = b.dataset.tab === tab
+        const isActive = b.dataset.tab === tab;
+        const isHidden = b.classList.contains('hidden');
+        b.className = isActive
           ? 'tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap'
           : 'tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap';
+        if (isHidden && b.dataset.tab === 'users') b.classList.add('hidden');
       });
       if (tab === 'ob') loadOpeningBalanceTable();
       renderAll();
@@ -1083,8 +1089,10 @@
         if (error) throw error;
         localStorage.setItem('aira_sb_url', url);
         localStorage.setItem('aira_sb_key', key);
-        document.getElementById('connStatusBtn').className = 'bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5';
-        document.getElementById('connStatusBtn').innerHTML = '<span class="w-2 h-2 rounded-full bg-white"></span> Supabase Aktif';
+        const btn = document.getElementById('connStatusBtn');
+        const isAdmin = (sessionStorage.getItem('aira_login_role') || 'USER') === 'ADMIN';
+        btn.className = `${isAdmin ? '' : 'hidden '}bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5`;
+        btn.innerHTML = '<span class="w-2 h-2 rounded-full bg-white"></span> Supabase Aktif';
         closeModal('settingsModal');
         await loadFromSupabase();
         if (!silent) toast('Berhasil terhubung ke database Supabase!');
@@ -1256,6 +1264,7 @@
         await loadFromSupabase();
       } else {
         state.coa.push({ ...row, id: row.kode_akun });
+        rebuildCoaMapCache();
         renderAll();
       }
       closeModal('addCoaModal');
@@ -2116,10 +2125,17 @@
 
     function updateNavByRole() {
       const role = sessionStorage.getItem('aira_login_role') || 'USER';
-      const btn = document.getElementById('navUsersBtn');
-      if (btn) {
-        if (role === 'ADMIN') btn.classList.remove('hidden');
-        else btn.classList.add('hidden');
+      const isAdmin = role === 'ADMIN';
+
+      const navUsersBtn = document.getElementById('navUsersBtn');
+      if (navUsersBtn) navUsersBtn.classList.toggle('hidden', !isAdmin);
+
+      const connStatusBtn = document.getElementById('connStatusBtn');
+      if (connStatusBtn) connStatusBtn.classList.toggle('hidden', !isAdmin);
+
+      const usersPanel = document.getElementById('tab-users');
+      if (!isAdmin && usersPanel && !usersPanel.classList.contains('hidden')) {
+        switchTab('dashboard');
       }
     }
 
@@ -2330,6 +2346,7 @@
       sessionStorage.removeItem('aira_login_role');
       document.getElementById('loginPass').value = '';
       document.getElementById('loginGate').classList.remove('hidden');
+      updateNavByRole();
       toast('Aplikasi telah dikunci.');
     }
 
