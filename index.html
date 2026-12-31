@@ -297,7 +297,7 @@
               <th class="p-2.5">TANGGAL</th>
               <th class="p-2.5">VOUCHER</th>
               <th class="p-2.5">KODE TRANSAKSI</th>
-              <th class="p-2.5">KODE AX</th>
+              <th class="p-2.5">KODE AX / LAP</th>
               <th class="p-2.5">NAMA AKUN</th>
               <th class="p-2.5">KETERANGAN</th>
               <th class="p-2.5 text-right">DEBIT</th>
@@ -317,7 +317,7 @@
         <div class="flex flex-wrap gap-3 items-center justify-between">
           <div>
             <h2 class="font-bold text-sm">Master COA &amp; Mapping Laporan Keuangan</h2>
-            <p class="text-xs text-slate-500">Pilih COA yang masuk ke Jurnal/Laporan, ubah <b>Nama Laporan</b> secara satuan atau massal (<i>Bulk Rename</i>) tanpa merusak RAW AX.</p>
+            <p class="text-xs text-slate-500">Pilih COA yang masuk ke Jurnal/Laporan, ubah <b>Kode Laporan</b> &amp; <b>Nama Laporan</b> secara satuan atau massal (<i>Bulk Rename</i>) tanpa merusak RAW AX.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="syncCoaFromJournals()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sinkronkan dari RAW AX</button>
@@ -328,7 +328,8 @@
 
         <div class="flex flex-wrap items-center gap-2 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 text-xs">
           <span class="font-semibold text-emerald-800">Ubah Massal (Yang Sedang Tampil):</span>
-          <input type="text" id="bulkNamaInput" placeholder="Ketik Nama Laporan (mis: BANK atau KAS)" class="border border-emerald-300 rounded-lg px-2.5 py-1 text-xs w-64 bg-white focus:outline-none focus:border-emerald-600" />
+          <input type="text" id="bulkKodeInput" placeholder="Kode Laporan (mis: 111.100)" class="border border-emerald-300 rounded-lg px-2.5 py-1 text-xs w-44 bg-white focus:outline-none focus:border-emerald-600" />
+          <input type="text" id="bulkNamaInput" placeholder="Nama Laporan (mis: BANK atau KAS)" class="border border-emerald-300 rounded-lg px-2.5 py-1 text-xs w-56 bg-white focus:outline-none focus:border-emerald-600" />
           <button type="button" onclick="applyBulkRename()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1 rounded-lg transition">Terapkan ke Semua Hasil Filter</button>
           <span class="text-slate-300 mx-1">|</span>
           <span class="text-slate-600 font-medium">Aksi Cepat:</span>
@@ -379,6 +380,7 @@
               <th class="p-2.5 text-center w-12">PAKAI</th>
               <th class="p-2.5">KODE AX</th>
               <th class="p-2.5">NAMA ASLI AX</th>
+              <th class="p-2.5">KODE LAPORAN (EDITABLE)</th>
               <th class="p-2.5">NAMA AKUN LAPORAN (EDITABLE)</th>
               <th class="p-2.5">TIPE AKUN</th>
               <th class="p-2.5 text-center">POS SALDO</th>
@@ -1541,31 +1543,39 @@
         .filter(c => {
           if (terms.length === 0) return true;
           const m = getCoaMeta(c.kode_akun, c.company_id);
-          const hay = `${c.kode_akun} ${c.nama_akun} ${m.namaLaporan}`.toLowerCase();
+          const hay = `${c.kode_akun} ${m.kodeLaporan} ${c.nama_akun} ${m.namaLaporan}`.toLowerCase();
           return terms.some(t => hay.includes(t));
         })
         .sort((a, b) => String(a.kode_akun).localeCompare(String(b.kode_akun)));
     }
 
     function applyBulkRename() {
+      const newKode = (document.getElementById('bulkKodeInput')?.value || '').trim();
       const newName = (document.getElementById('bulkNamaInput')?.value || '').trim();
-      if (!newName) return toast('Ketik Nama Laporan baru terlebih dahulu (mis: BANK atau KAS).');
+      if (!newKode && !newName) return toast('Isi Kode Laporan atau Nama Laporan baru terlebih dahulu.');
       const targetList = getFilteredCoaBaseList();
       if (targetList.length === 0) return toast('Tidak ada akun yang tampil untuk diubah.');
       const overrides = getLocalCoaOverrides();
       for (let i = 0; i < targetList.length; i++) {
         const c = targetList[i];
         if (!coaDirty[c.id]) coaDirty[c.id] = {};
-        coaDirty[c.id].nama_laporan = newName;
         if (!overrides[c.id]) overrides[c.id] = {};
-        overrides[c.id].nama_laporan = newName;
-        c.nama_laporan = newName;
+        if (newKode) {
+          coaDirty[c.id].kode_laporan = newKode;
+          overrides[c.id].kode_laporan = newKode;
+          c.kode_laporan = newKode;
+        }
+        if (newName) {
+          coaDirty[c.id].nama_laporan = newName;
+          overrides[c.id].nama_laporan = newName;
+          c.nama_laporan = newName;
+        }
       }
       setLocalCoaOverrides(overrides);
       const btn = document.getElementById('saveCoaBtn');
       if (btn) btn.textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
       renderCoaTable();
-      toast(`Berhasil mengubah Nama Laporan ${targetList.length} akun menjadi "${newName}". Jangan lupa klik Simpan Mapping COA.`);
+      toast(`Berhasil mapping ${targetList.length} akun. Jangan lupa klik Simpan Mapping COA.`);
     }
 
     function renameMainAccountGroup(mainCode, newName) {
@@ -1640,13 +1650,16 @@
       const active = ov.is_active_journal !== undefined
         ? ov.is_active_journal
         : (c && c.is_active_journal !== undefined && c.is_active_journal !== null ? c.is_active_journal : true);
+      const kodeLaporan = ov.kode_laporan !== undefined
+        ? ov.kode_laporan
+        : (c && c.kode_laporan ? c.kode_laporan : (c ? c.kode_akun : kodeAx));
       const namaLaporan = ov.nama_laporan !== undefined
         ? ov.nama_laporan
         : (c && c.nama_laporan ? c.nama_laporan : (c ? c.nama_akun : ''));
       const posLaporan = ov.pos_laporan || (c ? c.pos_laporan : '');
       const posSaldo = ov.pos_saldo || (c ? c.pos_saldo : '');
       const tipeAkun = ov.tipe_akun || (c ? c.tipe_akun : '');
-      return { active, namaLaporan, posLaporan, posSaldo, tipeAkun, coa: c };
+      return { active, kodeLaporan, namaLaporan, posLaporan, posSaldo, tipeAkun, coa: c };
     }
 
     function onCoaDateChange() {
@@ -1862,6 +1875,7 @@
             </td>
             <td class="p-2 font-mono font-bold text-emerald-700 whitespace-nowrap">${g.mainCode}.xxx</td>
             <td class="p-2 text-slate-700 font-medium">${g.sampleName} <span class="text-[10px] text-slate-400">(${g.activeCount}/${g.count} akun aktif)</span></td>
+            <td class="p-2 text-slate-400 text-[11px] font-mono">Grup ${g.mainCode}.xxx</td>
             <td class="p-2">
               <input type="text" placeholder="Ubah nama grup..." onchange="renameMainAccountGroup('${g.mainCode}', this.value)" class="w-full min-w-[160px] border border-emerald-300 bg-emerald-50/40 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-600" />
             </td>
@@ -1872,7 +1886,7 @@
             <td class="p-2 text-right whitespace-nowrap">${g.k ? fmt(g.k) : '-'}</td>
             <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(akum)}</td>
           </tr>`;
-        }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">Tidak ada Main Account yang cocok.</td></tr>';
+        }).join('') || '<tr><td colspan="11" class="p-4 text-center text-slate-400">Tidak ada Main Account yang cocok.</td></tr>';
         return;
       }
 
@@ -1897,6 +1911,9 @@
           <td class="p-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${c.kode_akun}</td>
           <td class="p-2 text-slate-500 max-w-[160px] truncate" title="${(c.nama_akun || '').replace(/"/g, '&quot;')}">${c.nama_akun}</td>
           <td class="p-2">
+            <input type="text" value="${(m.kodeLaporan || c.kode_akun || '').replace(/"/g, '&quot;')}" onchange="markCoaDirty('${safeId}', 'kode_laporan', this.value)" class="w-28 font-mono border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-500" />
+          </td>
+          <td class="p-2">
             <input type="text" value="${(m.namaLaporan || '').replace(/"/g, '&quot;')}" onchange="markCoaDirty('${safeId}', 'nama_laporan', this.value)" class="w-full min-w-[170px] border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none focus:border-emerald-500" />
           </td>
           <td class="p-2">
@@ -1920,7 +1937,7 @@
           <td class="p-2 text-right whitespace-nowrap">${s.k ? fmt(s.k) : '-'}</td>
           <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'} cursor-pointer hover:underline" onclick="openAutoScaleModal('${c.kode_akun}', '${(m.namaLaporan || c.nama_akun || '').replace(/'/g, '')}', ${akum})" title="Klik untuk ubah nominal target (Auto-Scale Voucher)">${fmt(akum)} ${state.scaleFactors[c.kode_akun] ? '<span class="text-[10px] px-1 bg-amber-100 text-amber-800 rounded ml-1">★</span>' : '✎'}</td>
         </tr>`;
-      }).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">Belum ada akun terpilih. Centang akun di mode ALL atau Main Account.</td></tr>';
+      }).join('') || '<tr><td colspan="11" class="p-4 text-center text-slate-400">Belum ada akun terpilih. Centang akun di mode ALL atau Main Account.</td></tr>';
     }
 
     function filteredJournals() {
@@ -1941,21 +1958,31 @@
           const meta = getCoaMeta(x.kode_ax, x.company_id);
           const vKey = `${x.company_id}|${x.voucher}|${String(x.tanggal || '').slice(0, 10)}`;
           if (!meta.active && (!x.voucher || !activeVouchers.has(vKey))) return acc;
-          acc.push({ ...x, nama_akun: meta.namaLaporan || x.nama_akun, pos_laporan: meta.posLaporan });
+          acc.push({
+            ...x,
+            kode_laporan: meta.kodeLaporan || x.kode_ax,
+            nama_akun: meta.namaLaporan || x.nama_akun,
+            pos_laporan: meta.posLaporan
+          });
           return acc;
         }, []);
       } else {
         list = baseList.reduce((acc, x) => {
           const meta = getCoaMeta(x.kode_ax, x.company_id);
           if (!meta.active) return acc;
-          acc.push({ ...x, nama_akun: meta.namaLaporan || x.nama_akun, pos_laporan: meta.posLaporan });
+          acc.push({
+            ...x,
+            kode_laporan: meta.kodeLaporan || x.kode_ax,
+            nama_akun: meta.namaLaporan || x.nama_akun,
+            pos_laporan: meta.posLaporan
+          });
           return acc;
         }, []);
       }
 
       const q = (document.getElementById('journalSearch')?.value || '').toLowerCase();
       const m = document.getElementById('journalMonth')?.value || '';
-      if (q) list = list.filter(x => `${x.voucher} ${x.kode_ax} ${x.nama_akun} ${x.keterangan}`.toLowerCase().includes(q));
+      if (q) list = list.filter(x => `${x.voucher} ${x.kode_ax} ${x.kode_laporan} ${x.nama_akun} ${x.keterangan}`.toLowerCase().includes(q));
       if (m) list = list.filter(x => String(x.tanggal).startsWith(m));
       return list;
     }
@@ -1979,7 +2006,7 @@
           <td class="p-2">${x.tanggal}</td>
           <td class="p-2">${x.voucher}</td>
           <td class="p-2">${x.kode_transaksi || '-'}</td>
-          <td class="p-2 font-mono">${x.kode_ax || '-'}</td>
+          <td class="p-2 font-mono">${x.kode_laporan || x.kode_ax || '-'}</td>
           <td class="p-2">${x.nama_akun || '-'}</td>
           <td class="p-2">${x.keterangan || '-'}</td>
           <td class="p-2 text-right">${Number(x.debit) ? fmt(x.debit) : '-'}</td>
@@ -1995,11 +2022,14 @@
         for (const [k, s] of Object.entries(state.coaSummaryMap)) {
           const meta = getCoaMeta(k, state.activeCompany);
           if (!meta.active) continue;
-          tbMap[k] = { kode: k, nama: meta.namaLaporan || k, d: s.d, k: s.k, coa_id: meta.coa?.id || '' };
+          const groupKey = meta.kodeLaporan || k;
+          if (!tbMap[groupKey]) tbMap[groupKey] = { kode: groupKey, nama: meta.namaLaporan || groupKey, d: 0, k: 0, coa_id: meta.coa?.id || '' };
+          tbMap[groupKey].d += s.d;
+          tbMap[groupKey].k += s.k;
         }
       } else {
         js.forEach(x => {
-          const k = x.kode_ax || 'UNMAPPED';
+          const k = x.kode_laporan || x.kode_ax || 'UNMAPPED';
           if (!tbMap[k]) tbMap[k] = { kode: k, nama: x.nama_akun, d: 0, k: 0, coa_id: x.coa_id };
           tbMap[k].d += Number(x.debit || 0);
           tbMap[k].k += Number(x.kredit || 0);
