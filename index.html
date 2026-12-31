@@ -79,6 +79,13 @@
           + PT / Cabang
         </button>
 
+        <!-- BADGE USER AKTIF -->
+        <div id="topUserBadge" class="hidden sm:flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="topUserName" class="font-semibold text-slate-100">User</span>
+          <span id="topUserRole" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-emerald-300 font-bold">USER</span>
+        </div>
+
         <button onclick="logoutApp()" title="Keluar / Kunci Aplikasi" class="bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
           Keluar
         </button>
@@ -112,7 +119,7 @@
         <button id="navUsersBtn" onclick="switchTab('users')" data-tab="users" class="tab-btn hidden w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Manajemen User</button>
       </nav>
       <div class="p-3 border-t border-slate-800 text-[10px] text-slate-500">
-        AIRA mini ERP &bull; v2.2<br/>
+        AIRA mini ERP &bull; v2.3<br/>
         Dev: <span class="text-slate-300 font-medium">Raymond Arifin</span>
       </div>
     </aside>
@@ -454,11 +461,71 @@
         </div>
       </section>
 
-      <!-- BUKU BESAR -->
+      <!-- BUKU BESAR (GENERAL LEDGER) -->
       <section id="tab-ledger" class="tab-panel hidden space-y-4">
-        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <h2 class="font-bold text-base">Buku Besar (General Ledger)</h2>
-          <p class="text-xs text-slate-500 mt-1">Tahap ini akan kita rapikan setelah <b>Master COA &amp; Mapping</b> serta <b>Jurnal Umum</b> selesai dikonfirmasi.</p>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">Buku Besar (General Ledger)</h2>
+              <p class="text-xs text-slate-500">Pilih 1 akun (berdasarkan <b>Kode Laporan</b> atau <b>Kode AX</b>) untuk melihat mutasi dan saldo berjalan.</p>
+            </div>
+            <button type="button" onclick="exportExcel('ledger')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Buku Besar (.xlsx)</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="ledgerAccountSelect" onchange="renderLedger()" class="border border-slate-300 rounded-lg px-3 py-1.5 bg-white min-w-[280px] font-medium">
+              <option value="">-- Pilih Akun Buku Besar --</option>
+            </select>
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+              <span class="text-[11px] text-slate-500 font-medium">Dari Tgl:</span>
+              <input type="date" id="ledgerDateFrom" onchange="renderLedger()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+              <span class="text-[11px] text-slate-500 font-medium">s/d:</span>
+              <input type="date" id="ledgerDateTo" onchange="renderLedger()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+            </div>
+            <input type="text" id="ledgerSearch" onkeyup="renderLedger()" placeholder="Cari voucher / keterangan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-48" />
+            <button type="button" onclick="loadJournalsByRange().then(() => renderLedger())" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded-lg">Muat Data</button>
+          </div>
+        </div>
+
+        <!-- RINGKASAN SALDO BUKU BESAR -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="text-slate-500 font-medium">Saldo Awal (Sebelum Periode)</div>
+            <div id="glOpening" class="text-base font-bold text-slate-800 mt-1 tabular-nums">0,00</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="text-slate-500 font-medium">Total Mutasi Debit</div>
+            <div id="glTotalD" class="text-base font-bold text-emerald-700 mt-1 tabular-nums">0,00</div>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="text-slate-500 font-medium">Total Mutasi Kredit</div>
+            <div id="glTotalK" class="text-base font-bold text-rose-700 mt-1 tabular-nums">0,00</div>
+          </div>
+          <div class="bg-slate-900 p-3.5 rounded-xl shadow-sm text-white">
+            <div class="text-slate-400 font-medium">Saldo Akhir Berjalan</div>
+            <div id="glEnding" class="text-base font-bold text-emerald-400 mt-1 tabular-nums">0,00</div>
+          </div>
+        </div>
+
+        <!-- TABEL BUKU BESAR -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-2.5">TANGGAL</th>
+                <th class="p-2.5">VOUCHER</th>
+                <th class="p-2.5">KODE AX</th>
+                <th class="p-2.5">KETERANGAN</th>
+                <th class="p-2.5 text-right">DEBIT</th>
+                <th class="p-2.5 text-right">KREDIT</th>
+                <th class="p-2.5 text-right">SALDO BERJALAN</th>
+                <th class="p-2.5">TIPE</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody" class="divide-y divide-slate-100 tabular-nums">
+              <tr><td colspan="8" class="p-6 text-center text-slate-400">Pilih akun di atas untuk menampilkan Buku Besar.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -819,11 +886,11 @@
       </div>
     </div>
   </div>
-
-  <script>
+<script>
     let sb = null;
     let obRows = [];
     let inhouseFilterPos = 'ALL';
+    let lastLedgerRows = [];
     let state = {
       companies: [
         { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
@@ -873,11 +940,12 @@
       });
       if (tab === 'ob') loadOpeningBalanceTable();
       if (tab === 'journals' && sb && state.journals.length <= 200) loadJournalsByRange();
+      if (tab === 'ledger') renderLedger();
       renderAll();
     }
 
     // === TAB BULAN CEPAT JAN-DES (MULTI-SELECT) ===
-    let selectedMonths = new Set(); // kosong = SEMUA bulan
+    let selectedMonths = new Set();
 
     function updateMonthTabStyles() {
       const isAll = selectedMonths.size === 0;
@@ -1572,12 +1640,6 @@
     let coaMapCache = null;
     let coaViewMode = 'ALL';
 
-    function getMainCode(kodeAx) {
-      const s = String(kodeAx || '').trim();
-      if (!s) return 'UNMAPPED';
-      return s.includes('.') ? s.split('.')[0] : s.slice(0, 3);
-    }
-
     function setCoaViewMode(mode) {
       coaViewMode = mode;
       const styles = { ALL: 'coaModeAll', MAIN: 'coaModeMain', GROUPED: 'coaModeGrouped', CUSTOM: 'coaModeCustom' };
@@ -1665,7 +1727,7 @@
       setLocalCoaOverrides(overrides);
       document.getElementById('saveCoaBtn').textContent = `Simpan Mapping COA (${Object.keys(coaDirty).length})`;
       renderAll(true);
-      toast(`Berhasil mapping ${targetList.length} akun. Lihat tab "Rekap Mapping" untuk hasil gabungannya.`);
+      toast(`Berhasil mapping ${targetList.length} akun.`);
     }
 
     function markCoaDirty(coaId, field, value, elRow) {
@@ -1758,16 +1820,7 @@
           const gk = (m.kodeLaporan || c.kode_akun).trim();
           const s = sums[c.kode_akun] || { d: 0, k: 0 };
           if (!grouped.has(gk)) {
-            grouped.set(gk, {
-              kodeLaporan: gk,
-              namaLaporan: m.namaLaporan || c.nama_akun,
-              tipeAkun: m.tipeAkun || 'Aset',
-              posSaldo: m.posSaldo || 'D',
-              posLaporan: m.posLaporan || 'N',
-              origins: [],
-              d: 0,
-              k: 0
-            });
+            grouped.set(gk, { kodeLaporan: gk, namaLaporan: m.namaLaporan || c.nama_akun, tipeAkun: m.tipeAkun || 'Aset', posSaldo: m.posSaldo || 'D', posLaporan: m.posLaporan || 'N', origins: [], d: 0, k: 0 });
           }
           const g = grouped.get(gk);
           g.origins.push(c.kode_akun);
@@ -1814,6 +1867,105 @@
           <td class="p-2 text-right whitespace-nowrap font-semibold ${akum < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(akum)}</td>
         </tr>`;
       }).join('') || '<tr><td colspan="11" class="p-4 text-center text-slate-400">Belum ada akun yang sesuai filter.</td></tr>';
+    }
+
+    // === BUKU BESAR (GENERAL LEDGER) ===
+    function populateLedgerAccounts() {
+      const sel = document.getElementById('ledgerAccountSelect');
+      if (!sel) return;
+      const current = sel.value;
+      const grouped = new Map();
+      const baseCoa = state.activeCompany === 'ALL'
+        ? state.coa
+        : state.coa.filter(c => c.company_id === state.activeCompany);
+
+      baseCoa.forEach(c => {
+        const m = getCoaMeta(c.kode_akun, c.company_id);
+        if (!m.active) return;
+        const gk = (m.kodeLaporan || c.kode_akun).trim();
+        if (!grouped.has(gk)) grouped.set(gk, m.namaLaporan || c.nama_akun);
+      });
+
+      const opts = [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      sel.innerHTML = '<option value="">-- Pilih Akun Buku Besar --</option>' +
+        opts.map(([k, n]) => `<option value="${k}" ${k === current ? 'selected' : ''}>${k} — ${n}</option>`).join('');
+    }
+
+    function renderLedger() {
+      populateLedgerAccounts();
+      const selKode = document.getElementById('ledgerAccountSelect')?.value || '';
+      const tbody = document.getElementById('ledgerBody');
+      if (!tbody) return;
+
+      if (!selKode) {
+        lastLedgerRows = [];
+        document.getElementById('glOpening').textContent = '0,00';
+        document.getElementById('glTotalD').textContent = '0,00';
+        document.getElementById('glTotalK').textContent = '0,00';
+        document.getElementById('glEnding').textContent = '0,00';
+        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">Pilih akun di atas untuk menampilkan Buku Besar.</td></tr>';
+        return;
+      }
+
+      const dFrom = document.getElementById('ledgerDateFrom')?.value || '';
+      const dTo = document.getElementById('ledgerDateTo')?.value || '';
+      const q = (document.getElementById('ledgerSearch')?.value || '').trim().toLowerCase();
+
+      const allCompJournals = (state.activeCompany === 'ALL'
+        ? state.journals
+        : state.journals.filter(x => x.company_id === state.activeCompany))
+        .map(x => {
+          const m = getCoaMeta(x.kode_ax, x.company_id);
+          return { ...x, kode_laporan: (m.kodeLaporan || x.kode_ax || '').trim(), nama_akun: m.namaLaporan || x.nama_akun };
+        })
+        .filter(x => x.kode_laporan === selKode || x.kode_ax === selKode)
+        .sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || String(a.id || '').localeCompare(String(b.id || '')));
+
+      let opening = 0, mutD = 0, mutK = 0;
+      const rows = [];
+
+      allCompJournals.forEach(x => {
+        const tgl = String(x.tanggal || '').slice(0, 10);
+        const d = Number(x.debit || 0), k = Number(x.kredit || 0);
+        if (dFrom && tgl < dFrom) {
+          opening += (d - k);
+          return;
+        }
+        if (dTo && tgl > dTo) return;
+        if (q && !`${x.voucher} ${x.kode_ax} ${x.keterangan}`.toLowerCase().includes(q)) return;
+        rows.push({ ...x, tgl, d, k });
+      });
+
+      let running = opening;
+      lastLedgerRows = rows.map(r => {
+        running += (r.d - r.k);
+        mutD += r.d;
+        mutK += r.k;
+        return { ...r, saldoBerjalan: running };
+      });
+
+      document.getElementById('glOpening').textContent = fmt(opening);
+      document.getElementById('glTotalD').textContent = fmt(mutD);
+      document.getElementById('glTotalK').textContent = fmt(mutK);
+      document.getElementById('glEnding').textContent = fmt(running);
+
+      const obRow = `<tr class="bg-slate-50 font-semibold text-slate-700">
+        <td class="p-2.5" colspan="6">SALDO AWAL (SEBELUM ${dFrom || 'AWAL DATA'})</td>
+        <td class="p-2.5 text-right">${fmt(opening)}</td>
+        <td class="p-2.5"></td>
+      </tr>`;
+
+      tbody.innerHTML = obRow + (lastLedgerRows.map(r => `
+        <tr class="hover:bg-emerald-50/30">
+          <td class="p-2.5 whitespace-nowrap">${r.tgl}</td>
+          <td class="p-2.5 font-mono text-[11px] whitespace-nowrap">${r.voucher || '-'}</td>
+          <td class="p-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">${r.kode_ax || '-'}</td>
+          <td class="p-2.5">${r.keterangan || '-'}</td>
+          <td class="p-2.5 text-right whitespace-nowrap text-emerald-700">${r.d ? fmt(r.d) : '-'}</td>
+          <td class="p-2.5 text-right whitespace-nowrap text-rose-700">${r.k ? fmt(r.k) : '-'}</td>
+          <td class="p-2.5 text-right whitespace-nowrap font-semibold ${r.saldoBerjalan < 0 ? 'text-rose-600' : 'text-slate-900'}">${fmt(r.saldoBerjalan)}</td>
+          <td class="p-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-100">${r.tipe || 'MUTASI'}</span></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada mutasi pada periode ini.</td></tr>');
     }
 
     // === HELPER KODE TRANSAKSI (GLSM[BB][DD][NN]) & INHOUSE LINK ===
@@ -2132,6 +2284,10 @@
         const lastRow = list.length + 1;
         rows.push(['TOTAL', '', '', '', '', '', { f: `SUM(G2:G${lastRow})` }, { f: `SUM(H2:H${lastRow})` }, { f: `G${lastRow + 1}-H${lastRow + 1}` }, { f: `IF(ABS(G${lastRow + 1}-H${lastRow + 1})<1,"BALANCE","SELISIH")` }, '']);
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'JURNAL_UMUM');
+      } else if (type === 'ledger') {
+        const rows = [['TANGGAL', 'VOUCHER', 'KODE AX', 'KETERANGAN', 'DEBIT', 'KREDIT', 'SALDO BERJALAN', 'TIPE']];
+        lastLedgerRows.forEach(r => rows.push([r.tgl, r.voucher || '', r.kode_ax || '', r.keterangan || '', r.d, r.k, r.saldoBerjalan, r.tipe || 'MUTASI']));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'BUKU_BESAR');
       } else {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getGroupedTbRows()), 'TRIAL_BALANCE');
       }
@@ -2155,9 +2311,13 @@
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
     function updateNavByRole() {
-      const isAdmin = (sessionStorage.getItem('aira_login_role') || 'USER') === 'ADMIN';
+      const role = sessionStorage.getItem('aira_login_role') || 'USER';
+      const fullName = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'User';
+      const isAdmin = role === 'ADMIN';
       if (document.getElementById('navUsersBtn')) document.getElementById('navUsersBtn').classList.toggle('hidden', !isAdmin);
       if (document.getElementById('connStatusBtn')) document.getElementById('connStatusBtn').classList.toggle('hidden', !isAdmin);
+      if (document.getElementById('topUserName')) document.getElementById('topUserName').textContent = fullName;
+      if (document.getElementById('topUserRole')) document.getElementById('topUserRole').textContent = role;
     }
     function togglePassView(btn, rawPass) {
       const span = btn.previousElementSibling;
