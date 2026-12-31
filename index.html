@@ -11,6 +11,12 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      body * { visibility: hidden; }
+      #tbPrintArea, #tbPrintArea * { visibility: visible; }
+      #tbPrintArea { position: absolute; left: 0; top: 0; width: 100%; border: none !important; box-shadow: none !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
@@ -54,7 +60,7 @@
   </div>
 
   <!-- TOP BAR -->
-  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
     <div class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <button type="button" onclick="toggleSidebar()" title="Hide / Unhide Menu Samping" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg transition">
@@ -99,7 +105,7 @@
   <!-- BODY WRAPPER: SIDE MENU + MAIN CONTENT -->
   <div class="flex flex-1 min-h-0">
     <!-- SIDEBAR MENU -->
-    <aside id="sidebarMenu" class="w-60 shrink-0 bg-slate-900 text-slate-200 border-r border-slate-800 flex flex-col justify-between transition-all duration-200">
+    <aside id="sidebarMenu" class="w-60 shrink-0 bg-slate-900 text-slate-200 border-r border-slate-800 flex flex-col justify-between transition-all duration-200 no-print">
       <nav class="p-3 space-y-1 text-xs font-medium overflow-y-auto">
         <div class="px-3 py-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Menu Utama</div>
         <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn w-full text-left px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 font-semibold flex items-center gap-2 transition">Dashboard</button>
@@ -119,14 +125,14 @@
         <button id="navUsersBtn" onclick="switchTab('users')" data-tab="users" class="tab-btn hidden w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Manajemen User</button>
       </nav>
       <div class="p-3 border-t border-slate-800 text-[10px] text-slate-500">
-        AIRA mini ERP &bull; v2.3<br/>
+        AIRA mini ERP &bull; v2.4<br/>
         Dev: <span class="text-slate-300 font-medium">Raymond Arifin</span>
       </div>
     </aside>
 
     <!-- MAIN CONTENT -->
     <main class="flex-1 min-w-0 px-4 sm:px-6 py-6">
-      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm border-l-4 border-emerald-400"></div>
+      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm border-l-4 border-emerald-400 no-print"></div>
 
       <!-- DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel space-y-5">
@@ -165,8 +171,8 @@
               <p class="text-xs text-slate-500 mt-1">Ubah beberapa kode AX (misal <code>111.101</code> &amp; <code>111.102</code>) menjadi <code>111.101 KAS</code>. Sistem otomatis menggabungkannya di seluruh laporan.</p>
             </div>
             <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
-              <span class="font-bold text-emerald-700">3. Jurnal Bulan ke Bulan</span>
-              <p class="text-xs text-slate-500 mt-1">Pilih satu atau banyak tab bulan <b>JAN&ndash;DES</b> atau rentang tanggal di tab <b>Jurnal Umum</b>, lengkap dengan input, edit, dan hapus ber-audit trail.</p>
+              <span class="font-bold text-emerald-700">3. Trial Balance Ketat</span>
+              <p class="text-xs text-slate-500 mt-1">Tampilan 6 kolom sesuai VBA Excel lama. Jika masih ada selisih (Debet &ne; Kredit), Trial Balance otomatis dikunci dan tidak dapat dicetak.</p>
             </div>
           </div>
         </div>
@@ -529,24 +535,79 @@
         </div>
       </section>
 
-      <!-- TRIAL BALANCE -->
+      <!-- TRIAL BALANCE (SESUAI VERSI VBA EXCEL) -->
       <section id="tab-tb" class="tab-panel hidden space-y-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
-          <p class="text-xs text-slate-600">Seluruh akun yang memiliki <b>Kode Laporan</b> sama otomatis direkap menjadi 1 baris. Klik nominal <b>Saldo Akhir</b> untuk penyesuaian otomatis (<b>Auto-AJP</b>).</p>
-          <button onclick="exportExcel('tb')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Trial Balance (.xlsx)</button>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3 no-print">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">Trial Balance (Neraca Saldo)</h2>
+              <p class="text-xs text-slate-500">Pilih <b>PT</b> &amp; <b>Bulan/Tahun</b>. Jika masih ada selisih (Debet &ne; Kredit), Trial Balance tidak dapat dibuka/dicetak.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnTbExcel" onclick="exportExcel('tb')" class="bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Export Excel (.xlsx)</button>
+              <button type="button" id="btnTbPdf" onclick="printTrialBalance()" class="bg-slate-800 hover:bg-slate-700 disabled:bg-slate-300 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Print / Simpan PDF</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="tbYear" onchange="renderTrialBalance()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold">
+              <option value="2026" selected>2026</option>
+              <option value="2025">2025</option>
+              <option value="2027">2027</option>
+            </select>
+            <select id="tbMonth" onchange="renderTrialBalance()" class="border border-slate-300 rounded-lg px-3 py-1.5 bg-white font-semibold">
+              <option value="01">Januari</option>
+              <option value="02">Februari</option>
+              <option value="03">Maret</option>
+              <option value="04">April</option>
+              <option value="05">Mei</option>
+              <option value="06">Juni</option>
+              <option value="07">Juli</option>
+              <option value="08">Agustus</option>
+              <option value="09">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Desember</option>
+              <option value="ALL">Setahun Penuh (Jan–Des)</option>
+            </select>
+            <button type="button" onclick="loadJournalsByRange().then(() => renderTrialBalance())" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-lg">Proses Trial Balance</button>
+            <span class="text-[11px] text-slate-400 ml-1">*Entitas PT mengikuti pilihan di pojok kanan atas</span>
+          </div>
         </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-          <table class="w-full text-xs text-left">
+
+        <!-- PERINGATAN JIKA ADA SELISIH -->
+        <div id="tbErrorBanner" class="hidden bg-rose-50 border-2 border-rose-300 text-rose-800 p-4 rounded-xl text-xs space-y-1 no-print">
+          <div class="font-bold text-sm">&#9888; TRIAL BALANCE TERKUNCI — MASIH ADA SELISIH!</div>
+          <p id="tbErrorText"></p>
+        </div>
+
+        <!-- AREA CETAK TRIAL BALANCE (MIRIP VBA EXCEL) -->
+        <div id="tbPrintArea" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 overflow-x-auto">
+          <div class="flex flex-wrap justify-between items-end border-b-2 border-slate-900 pb-3 mb-3 gap-2">
+            <div>
+              <div id="tbHeaderPt" class="text-base font-bold text-slate-900 uppercase">PT. GARUDA LINTAS SEGORO</div>
+              <div id="tbHeaderTitle" class="text-sm font-bold text-slate-800">TRIAL BALANCE - 2026</div>
+              <div id="tbHeaderPeriod" class="text-xs font-semibold text-slate-600">PERIODE : JANUARI 2026</div>
+            </div>
+            <div class="text-xs font-bold">
+              <span class="text-slate-500 mr-2">STATUS :</span>
+              <span id="tbHeaderStatus" class="text-emerald-600">BALANCE</span>
+            </div>
+          </div>
+
+          <table class="w-full text-xs text-left border-collapse">
             <thead class="bg-slate-900 text-white">
               <tr>
-                <th class="p-2.5">KODE LAPORAN</th>
-                <th class="p-2.5">NAMA AKUN REKAP</th>
-                <th class="p-2.5 text-right">MUTASI DEBIT</th>
-                <th class="p-2.5 text-right">MUTASI KREDIT</th>
-                <th class="p-2.5 text-right">SALDO AKHIR</th>
+                <th class="p-2.5 border border-slate-700 w-28">KODE AKUN</th>
+                <th class="p-2.5 border border-slate-700">NAMA AKUN</th>
+                <th class="p-2.5 border border-slate-700 text-right w-36">SALDO AWAL</th>
+                <th class="p-2.5 border border-slate-700 text-right w-36">DEBET</th>
+                <th class="p-2.5 border border-slate-700 text-right w-36">KREDIT</th>
+                <th class="p-2.5 border border-slate-700 text-right w-36">SALDO AKHIR</th>
               </tr>
             </thead>
-            <tbody id="tbBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            <tbody id="tbBody" class="divide-y divide-slate-200 tabular-nums"></tbody>
+            <tfoot id="tbFoot" class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-900 tabular-nums"></tfoot>
           </table>
         </div>
       </section>
@@ -662,7 +723,7 @@
     </main>
   </div>
 
-  <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
+  <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 no-print">
     AIRA mini ERP &mdash; FINLEDGER &bull; Developed by <span class="font-semibold text-slate-700">Raymond Arifin</span>
   </footer>
 
@@ -891,6 +952,15 @@
     let obRows = [];
     let inhouseFilterPos = 'ALL';
     let lastLedgerRows = [];
+    let lastTbData = [];
+    const MONTH_NAMES_ID = { '01': 'JANUARI', '02': 'FEBRUARI', '03': 'MARET', '04': 'APRIL', '05': 'MEI', '06': 'JUNI', '07': 'JULI', '08': 'AGUSTUS', '09': 'SEPTEMBER', '10': 'OKTOBER', '11': 'NOVEMBER', '12': 'DESEMBER', 'ALL': 'JANUARI - DESEMBER' };
+    const fmtAcct = n => {
+      const v = Number(n || 0);
+      if (Math.abs(v) < 0.005) return '-';
+      const absStr = Math.abs(v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return v < 0 ? `(${absStr})` : absStr;
+    };
+
     let state = {
       companies: [
         { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
@@ -941,6 +1011,7 @@
       if (tab === 'ob') loadOpeningBalanceTable();
       if (tab === 'journals' && sb && state.journals.length <= 200) loadJournalsByRange();
       if (tab === 'ledger') renderLedger();
+      if (tab === 'tb') renderTrialBalance();
       renderAll();
     }
 
@@ -1968,6 +2039,115 @@
         </tr>`).join('') || '<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada mutasi pada periode ini.</td></tr>');
     }
 
+    // === TRIAL BALANCE (SESUAI VERSI VBA EXCEL) ===
+    function renderTrialBalance() {
+      const tbody = document.getElementById('tbBody');
+      const tfoot = document.getElementById('tbFoot');
+      if (!tbody || !tfoot) return;
+
+      const year = document.getElementById('tbYear')?.value || '2026';
+      const month = document.getElementById('tbMonth')?.value || '01';
+      const compObj = state.companies.find(c => c.id === state.activeCompany);
+      const ptTitle = compObj ? compObj.name : 'SEMUA ENTITAS (KONSOLIDASI)';
+
+      document.getElementById('tbHeaderPt').textContent = ptTitle.toUpperCase();
+      document.getElementById('tbHeaderTitle').textContent = `TRIAL BALANCE - ${year}`;
+      document.getElementById('tbHeaderPeriod').textContent = `PERIODE : ${MONTH_NAMES_ID[month] || month} ${year}`;
+
+      const startPeriod = month === 'ALL' ? `${year}-01-01` : `${year}-${month}-01`;
+      const endPeriod = month === 'ALL' ? `${year}-12-31` : getMonthLastDay(`${year}-${month}`);
+
+      const baseJournals = state.activeCompany === 'ALL'
+        ? state.journals
+        : state.journals.filter(x => x.company_id === state.activeCompany);
+
+      const map = new Map();
+      const ensure = (kode, nama, coaId) => {
+        if (!map.has(kode)) map.set(kode, { kode, nama, coa_id: coaId || '', ob: 0, d: 0, k: 0 });
+        return map.get(kode);
+      };
+
+      let totD = 0, totK = 0, totOb = 0;
+
+      baseJournals.forEach(x => {
+        const tgl = String(x.tanggal || '').slice(0, 10);
+        if (!tgl || tgl > endPeriod) return;
+        const meta = getCoaMeta(x.kode_ax, x.company_id);
+        const hasCoa = !!meta.coa;
+        const kode = hasCoa ? (meta.kodeLaporan || x.kode_ax || '899.999').trim() : '899.999';
+        const nama = hasCoa ? (meta.namaLaporan || x.nama_akun || kode) : 'AKUN PENAMPUNG (DI LUAR COA)';
+        const row = ensure(kode, nama, meta.coa?.id);
+        const d = Number(x.debit || 0), k = Number(x.kredit || 0);
+
+        if (tgl < startPeriod || x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') {
+          row.ob += (d - k);
+          totOb += (d - k);
+        } else {
+          row.d += d;
+          row.k += k;
+          totD += d;
+          totK += k;
+        }
+      });
+
+      const diff = Math.abs(totD - totK);
+      const isBalanced = diff < 0.01;
+      const errBanner = document.getElementById('tbErrorBanner');
+      const errText = document.getElementById('tbErrorText');
+      const statusEl = document.getElementById('tbHeaderStatus');
+      const btnExcel = document.getElementById('btnTbExcel');
+      const btnPdf = document.getElementById('btnTbPdf');
+
+      if (!isBalanced) {
+        statusEl.textContent = `SELISIH (${fmt(diff)})`;
+        statusEl.className = 'text-rose-600';
+        errBanner.classList.remove('hidden');
+        errText.textContent = `Total Debet (${fmt(totD)}) tidak sama dengan Total Kredit (${fmt(totK)}). Selisih sebesar ${fmt(diff)}. Perbaiki jurnal yang selisih terlebih dahulu sebelum mencetak Trial Balance.`;
+        if (btnExcel) btnExcel.disabled = true;
+        if (btnPdf) btnPdf.disabled = true;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-rose-600 font-semibold">Trial Balance disembunyikan karena masih ada selisih sebesar ${fmt(diff)}.</td></tr>`;
+        tfoot.innerHTML = '';
+        lastTbData = [];
+        return;
+      }
+
+      errBanner.classList.add('hidden');
+      statusEl.textContent = 'BALANCE';
+      statusEl.className = 'text-emerald-600';
+      if (btnExcel) btnExcel.disabled = false;
+      if (btnPdf) btnPdf.disabled = false;
+
+      lastTbData = [...map.values()]
+        .filter(r => Math.abs(r.ob) > 0.005 || Math.abs(r.d) > 0.005 || Math.abs(r.k) > 0.005)
+        .sort((a, b) => a.kode.localeCompare(b.kode))
+        .map(r => ({ ...r, ending: r.ob + r.d - r.k }));
+
+      tbody.innerHTML = lastTbData.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2 border border-slate-200 font-mono font-semibold text-slate-800">${r.kode}</td>
+          <td class="p-2 border border-slate-200">${r.nama}</td>
+          <td class="p-2 border border-slate-200 text-right">${fmtAcct(r.ob)}</td>
+          <td class="p-2 border border-slate-200 text-right">${fmtAcct(r.d)}</td>
+          <td class="p-2 border border-slate-200 text-right">${fmtAcct(r.k)}</td>
+          <td class="p-2 border border-slate-200 text-right font-semibold cursor-pointer hover:underline ${r.ending < 0 ? 'text-rose-700' : 'text-slate-900'}" onclick="openAdj('${r.kode}', '${(r.nama||'').replace(/'/g,'')}', ${r.ending}, '${r.coa_id || ''}')">${fmtAcct(r.ending)}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada transaksi pada periode ini.</td></tr>';
+
+      const totEnd = totOb + totD - totK;
+      tfoot.innerHTML = `
+        <tr>
+          <td class="p-2.5 border border-slate-300" colspan="2">TOTAL</td>
+          <td class="p-2.5 border border-slate-300 text-right">${fmtAcct(totOb)}</td>
+          <td class="p-2.5 border border-slate-300 text-right">${fmtAcct(totD)}</td>
+          <td class="p-2.5 border border-slate-300 text-right">${fmtAcct(totK)}</td>
+          <td class="p-2.5 border border-slate-300 text-right">${fmtAcct(totEnd)}</td>
+        </tr>`;
+    }
+
+    function printTrialBalance() {
+      if (lastTbData.length === 0) return toast('Trial Balance belum balance atau masih kosong.');
+      window.print();
+    }
+
     // === HELPER KODE TRANSAKSI (GLSM[BB][DD][NN]) & INHOUSE LINK ===
     function getPtCodePrefix(companyId) {
       const found = state.companies.find(c => c.id === companyId);
@@ -2209,19 +2389,9 @@
 
       renderCoaTable();
       renderInhouseTable();
+      renderTrialBalance();
 
       const tbRows = getGroupedTbRows();
-      document.getElementById('tbBody').innerHTML = tbRows.map(r => {
-        const saldo = r.d - r.k;
-        return `<tr class="hover:bg-slate-50">
-          <td class="p-2.5 font-mono font-semibold">${r.kode}</td>
-          <td class="p-2.5">${r.nama}</td>
-          <td class="p-2.5 text-right">${fmt(r.d)}</td>
-          <td class="p-2.5 text-right">${fmt(r.k)}</td>
-          <td class="p-2.5 text-right font-semibold text-emerald-700 cursor-pointer hover:underline" onclick="openAdj('${r.kode}', '${(r.nama||'').replace(/'/g,'')}', ${saldo}, '${r.coa_id || ''}')">${fmt(saldo)} &#9998;</td>
-        </tr>`;
-      }).join('');
-
       document.getElementById('pnlContent').innerHTML = tbRows.filter(r => r.pos === 'L/R').map(r => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${r.kode} ${r.nama}</span><span class="font-medium">${fmt(r.d - r.k)}</span></div>`).join('') || '<p class="text-slate-400">Belum ada data L/R.</p>';
       document.getElementById('bsContent').innerHTML = tbRows.filter(r => r.pos === 'N').map(r => `<div class="flex justify-between border-b border-slate-100 py-1"><span>${r.kode} ${r.nama}</span><span class="font-medium">${fmt(r.d - r.k)}</span></div>`).join('') || '<p class="text-slate-400">Belum ada data Neraca.</p>';
 
@@ -2289,7 +2459,12 @@
         lastLedgerRows.forEach(r => rows.push([r.tgl, r.voucher || '', r.kode_ax || '', r.keterangan || '', r.d, r.k, r.saldoBerjalan, r.tipe || 'MUTASI']));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'BUKU_BESAR');
       } else {
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getGroupedTbRows()), 'TRIAL_BALANCE');
+        if (lastTbData.length === 0) return toast('Trial Balance belum BALANCE atau masih kosong, tidak bisa diexport.');
+        const rows = [['KODE AKUN', 'NAMA AKUN', 'SALDO AWAL', 'DEBET', 'KREDIT', 'SALDO AKHIR']];
+        lastTbData.forEach(r => rows.push([r.kode, r.nama, r.ob, r.d, r.k, r.ending]));
+        const lastRow = lastTbData.length + 1;
+        rows.push(['TOTAL', '', { f: `SUM(C2:C${lastRow})` }, { f: `SUM(D2:D${lastRow})` }, { f: `SUM(E2:E${lastRow})` }, { f: `SUM(F2:F${lastRow})` }]);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'TRIAL_BALANCE');
       }
       XLSX.writeFile(wb, `AIRA_FINLEDGER_${type}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
