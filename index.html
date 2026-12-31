@@ -767,7 +767,7 @@
 
       toast('Memuat data jurnal dari Supabase...');
       let all = [], from = 0, step = 1000;
-      const maxRows = 5000; // batas aman browser
+      const maxRows = 25000; // batas aman browser
 
       while (from < maxRows) {
         let q = sb.from('journals').select('*').order('tanggal', { ascending: true }).order('id', { ascending: true }).range(from, from + step - 1);
