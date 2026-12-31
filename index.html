@@ -96,6 +96,7 @@
         <button onclick="switchTab('ledger')" data-tab="ledger" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Buku Besar</button>
         <button onclick="switchTab('tb')" data-tab="tb" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Trial Balance</button>
         <button onclick="switchTab('reports')" data-tab="reports" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Laba Rugi &amp; Neraca</button>
+        <button onclick="switchTab('inhouse')" data-tab="inhouse" class="tab-btn px-3 py-1.5 rounded-md text-emerald-300 hover:bg-slate-700 whitespace-nowrap font-semibold">Inhouse Link (AC↔DC)</button>
         <button onclick="switchTab('audit')" data-tab="audit" class="tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Audit Log Auto-AJP</button>
         <button id="navUsersBtn" onclick="switchTab('users')" data-tab="users" class="tab-btn hidden px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap">Manajemen User</button>
       </div>
@@ -143,8 +144,8 @@
             <p class="text-xs text-slate-500 mt-1">Unggah file RAW AX di tab <b>Import RAW AX / ERP</b>, lalu input atau upload <code>TB_DES_2025</code> di tab <b>Saldo Awal (OB)</b>.</p>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
-            <span class="font-bold text-emerald-700">3. Auto-AJP dari Laporan</span>
-            <p class="text-xs text-slate-500 mt-1">Klik angka pada <b>Trial Balance / Laba Rugi / Neraca</b> untuk membuat jurnal penyesuaian otomatis.</p>
+            <span class="font-bold text-emerald-700">3. Auto-AJP &amp; Inhouse Link</span>
+            <p class="text-xs text-slate-500 mt-1">Gunakan tab <b>Inhouse Link (AC&harr;DC)</b> untuk sinkronisasi dua arah langsung dari Laporan Keuangan.</p>
           </div>
         </div>
       </div>
@@ -290,6 +291,17 @@
           <button onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel (.xlsx)</button>
         </div>
       </div>
+
+      <!-- HEADER RINGKASAN BALANCE -->
+      <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="font-semibold text-slate-700" id="journalHeaderTitle">JURNAL TRANSAKSI &bull; SEMUA ENTITAS</div>
+        <div class="flex flex-wrap items-center gap-5 tabular-nums">
+          <div title="Rumus: =SUM(Debit)"><span class="text-slate-500 mr-1.5">TOTAL DEBET</span><span id="jTotDebit" class="font-bold text-slate-900">0,00</span></div>
+          <div title="Rumus: =SUM(Kredit)"><span class="text-slate-500 mr-1.5">TOTAL KREDIT</span><span id="jTotKredit" class="font-bold text-slate-900">0,00</span></div>
+          <div title="Rumus: =IF(ABS(Debit-Kredit)<1,'BALANCE','SELISIH')"><span class="text-slate-500 mr-1.5">STATUS</span><span id="jTotStatus" class="font-bold text-emerald-600">BALANCE</span></div>
+        </div>
+      </div>
+
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-900 text-white">
@@ -434,6 +446,44 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-900 text-white px-4 py-3 font-semibold text-sm">Laporan Neraca (N)</div>
         <div id="bsContent" class="p-4 text-xs space-y-2 tabular-nums"></div>
+      </div>
+    </section>
+
+    <!-- INHOUSE LINK (AC <-> DC) -->
+    <section id="tab-inhouse" class="tab-panel hidden space-y-4">
+      <div class="bg-white p-5 rounded-xl border border-emerald-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="font-bold text-base text-slate-900">Inhouse Link (AC &harr; DC) &mdash; Sinkronisasi Dua Arah</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ubah nominal pada kolom <b>Target Inhouse</b> agar sesuai laporan keuangan jadi. Sistem otomatis menghitung selisih (<code>Target - Aktual</code>) dan membuat jurnal penyesuaian <b>AUTO-AJP</b> ber-audit trail.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-slate-600 font-medium">Akun Lawan Default:</span>
+            <select id="inhouseCounterpart" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white min-w-[220px]"></select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" onclick="renderInhouseTable('ALL')" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-semibold">Semua Akun</button>
+          <button type="button" onclick="renderInhouseTable('L/R')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Laba Rugi (L/R)</button>
+          <button type="button" onclick="renderInhouseTable('N')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Neraca (N)</button>
+          <input type="text" id="inhouseSearch" onkeyup="renderInhouseTable()" placeholder="Cari kode / nama akun..." class="ml-auto border border-slate-300 rounded-lg px-3 py-1 text-xs w-56" />
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5">KODE LAP</th>
+              <th class="p-2.5">NAMA AKUN</th>
+              <th class="p-2.5 text-center">POS</th>
+              <th class="p-2.5 text-right" title="Rumus: =SUM(Debit)-SUM(Kredit)">SALDO AKTUAL</th>
+              <th class="p-2.5 text-right w-48">TARGET INHOUSE (EDIT)</th>
+              <th class="p-2.5 text-center w-28">AKSI</th>
+            </tr>
+          </thead>
+          <tbody id="inhouseBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
       </div>
     </section>
 
@@ -659,6 +709,7 @@
   <script>
     let sb = null;
     let obRows = [];
+    let inhouseFilterPos = 'ALL';
     let state = {
       companies: [
         { id: 'wpp', code: 'WPP', name: 'PT. Wijaya Prawira Perkasa' },
@@ -699,7 +750,9 @@
         const isHidden = b.classList.contains('hidden');
         b.className = isActive
           ? 'tab-btn px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 font-semibold whitespace-nowrap'
-          : 'tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap';
+          : (b.dataset.tab === 'inhouse'
+              ? 'tab-btn px-3 py-1.5 rounded-md text-emerald-300 hover:bg-slate-700 whitespace-nowrap font-semibold'
+              : 'tab-btn px-3 py-1.5 rounded-md text-slate-300 hover:bg-slate-700 whitespace-nowrap');
         if (isHidden && b.dataset.tab === 'users') b.classList.add('hidden');
       });
       if (tab === 'ob') loadOpeningBalanceTable();
@@ -1940,6 +1993,139 @@
       }).join('') || '<tr><td colspan="11" class="p-4 text-center text-slate-400">Belum ada akun terpilih. Centang akun di mode ALL atau Main Account.</td></tr>';
     }
 
+    // === HELPER KODE TRANSAKSI (GLSM[BB][DD][NN]) & INHOUSE LINK (AC <-> DC) ===
+    function getPtCodePrefix(companyId) {
+      const found = state.companies.find(c => c.id === companyId);
+      if (found && found.code) return found.code.toUpperCase();
+      return (companyId && companyId !== 'ALL') ? String(companyId).toUpperCase().slice(0, 4) : 'PT';
+    }
+
+    function buildKodeTransaksiMap(list) {
+      const map = new Map();
+      const counterPerDate = {};
+      for (const x of list) {
+        if (x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') continue;
+        const ptRaw = getPtCodePrefix(x.company_id);
+        const prefix = ptRaw === 'GLS' ? 'GLSM' : `${ptRaw}M`;
+        const tgl = String(x.tanggal || '').slice(0, 10);
+        if (!tgl || tgl.length < 10) continue;
+        const mm = tgl.slice(5, 7);
+        const dd = tgl.slice(8, 10);
+        const vKey = `${prefix}|${tgl}|${x.voucher || ''}`;
+        if (!map.has(vKey)) {
+          const dateKey = `${prefix}|${tgl}`;
+          counterPerDate[dateKey] = (counterPerDate[dateKey] || 0) + 1;
+          const seq = String(counterPerDate[dateKey]).padStart(2, '0');
+          map.set(vKey, `${prefix}${mm}${dd}${seq}`);
+        }
+      }
+      return map;
+    }
+
+    function getKodeTransaksi(x, ktMap) {
+      if (x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') return '';
+      if (x.kode_transaksi && String(x.kode_transaksi).trim() !== '') return x.kode_transaksi;
+      const ptRaw = getPtCodePrefix(x.company_id);
+      const prefix = ptRaw === 'GLS' ? 'GLSM' : `${ptRaw}M`;
+      const tgl = String(x.tanggal || '').slice(0, 10);
+      return ktMap.get(`${prefix}|${tgl}|${x.voucher || ''}`) || '-';
+    }
+
+    function renderInhouseTable(posOverride) {
+      if (posOverride) inhouseFilterPos = posOverride;
+      const tbody = document.getElementById('inhouseBody');
+      if (!tbody) return;
+
+      const cpSel = document.getElementById('inhouseCounterpart');
+      if (cpSel) {
+        const coaList = state.activeCompany === 'ALL'
+          ? state.coa
+          : state.coa.filter(c => c.company_id === state.activeCompany);
+        cpSel.innerHTML = coaList
+          .slice(0, 200)
+          .map(c => `<option value="${c.id}|${c.kode_akun}|${c.nama_akun}">${c.kode_akun} — ${c.nama_laporan || c.nama_akun}</option>`)
+          .join('');
+      }
+
+      const tbMap = {};
+      if (sb && Object.keys(state.coaSummaryMap || {}).length > 0) {
+        for (const [k, s] of Object.entries(state.coaSummaryMap)) {
+          const meta = getCoaMeta(k, state.activeCompany);
+          if (!meta.active) continue;
+          const gk = meta.kodeLaporan || k;
+          if (!tbMap[gk]) tbMap[gk] = { kode: gk, nama: meta.namaLaporan || gk, pos: meta.posLaporan || (['1','2','3'].includes(gk[0]) ? 'N' : 'L/R'), d: 0, k: 0, coa_id: meta.coa?.id || '' };
+          tbMap[gk].d += s.d;
+          tbMap[gk].k += s.k;
+        }
+      } else {
+        filteredJournals().forEach(x => {
+          const gk = x.kode_laporan || x.kode_ax || 'UNMAPPED';
+          if (!tbMap[gk]) tbMap[gk] = { kode: gk, nama: x.nama_akun, pos: x.pos_laporan || (['1','2','3'].includes(gk[0]) ? 'N' : 'L/R'), d: 0, k: 0, coa_id: x.coa_id || '' };
+          tbMap[gk].d += Number(x.debit || 0);
+          tbMap[gk].k += Number(x.kredit || 0);
+        });
+      }
+
+      const q = (document.getElementById('inhouseSearch')?.value || '').trim().toLowerCase();
+      const rows = Object.values(tbMap)
+        .filter(r => inhouseFilterPos === 'ALL' || r.pos === inhouseFilterPos)
+        .filter(r => !q || `${r.kode} ${r.nama}`.toLowerCase().includes(q))
+        .sort((a, b) => a.kode.localeCompare(b.kode));
+
+      tbody.innerHTML = rows.map(r => {
+        const saldo = r.d - r.k;
+        const safeId = `inh_${r.kode.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono font-semibold text-slate-800">${r.kode}</td>
+          <td class="p-2.5">${r.nama}</td>
+          <td class="p-2.5 text-center">${r.pos}</td>
+          <td class="p-2.5 text-right font-semibold" title="Rumus: =SUM(Debit)-SUM(Kredit)">${fmt(saldo)}</td>
+          <td class="p-2 text-right">
+            <input id="${safeId}" type="number" step="0.01" value="${Math.round(saldo * 100) / 100}" class="w-40 text-right border border-emerald-300 rounded px-2 py-1 font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          </td>
+          <td class="p-2 text-center">
+            <button type="button" onclick="applyInhouseAdjust('${r.kode}', '${(r.nama || '').replace(/'/g, '')}', ${saldo}, '${r.coa_id || ''}', '${safeId}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold">Sesuaikan</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada akun yang sesuai.</td></tr>';
+    }
+
+    async function applyInhouseAdjust(kode, nama, oldSaldo, coaId, inputId) {
+      if (state.activeCompany === 'ALL') return toast('Pilih 1 PT spesifik di pojok kanan atas terlebih dahulu.');
+      const newVal = Number(document.getElementById(inputId)?.value);
+      const diff = newVal - oldSaldo;
+      if (isNaN(newVal) || Math.abs(diff) < 0.01) return toast('Tidak ada perubahan nominal.');
+      const cpRaw = document.getElementById('inhouseCounterpart')?.value || '';
+      if (!cpRaw) return toast('Pilih Akun Lawan Default terlebih dahulu.');
+      const [cpId, cpKode, cpNama] = cpRaw.split('|');
+
+      const actor = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'admin';
+      const nowIso = new Date().toISOString();
+      const today = nowIso.slice(0, 10);
+      const ptPrefix = getPtCodePrefix(state.activeCompany) === 'GLS' ? 'GLSM' : `${getPtCodePrefix(state.activeCompany)}M`;
+      const kodeTrans = `${ptPrefix}${today.slice(5,7)}${today.slice(8,10)}A${Date.now().toString().slice(-2)}`;
+      const voucher = 'AJP-' + Date.now().toString().slice(-6);
+      const reason = `Auto-Adjust Inhouse AC↔DC oleh ${actor} (${today})`;
+
+      const entries = [
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_transaksi: kodeTrans, kode_ax: kode, coa_id: coaId || null, nama_akun: nama, keterangan: reason, debit: diff > 0 ? diff : 0, kredit: diff < 0 ? -diff : 0, saldo: diff, tipe: 'AUTO-AJP', source_erp: 'INHOUSE_LINK', updated_by: actor, updated_at: nowIso },
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_transaksi: kodeTrans, kode_ax: cpKode, coa_id: cpId || null, nama_akun: cpNama, keterangan: reason, debit: diff < 0 ? -diff : 0, kredit: diff > 0 ? diff : 0, saldo: -diff, tipe: 'AUTO-AJP', source_erp: 'INHOUSE_LINK', updated_by: actor, updated_at: nowIso }
+      ];
+
+      if (sb) {
+        const { error } = await sb.from('journals').insert(entries);
+        if (error) return toast('Gagal menyimpan penyesuaian: ' + error.message);
+        await sb.from('adjustment_logs').insert([{ company_id: state.activeCompany, coa_id: coaId || null, counterpart_coa_id: cpId || null, old_amount: oldSaldo, new_amount: newVal, diff_amount: diff, reason, generated_voucher: `${voucher} (${kodeTrans})`, actor }]);
+        await loadFromSupabase();
+      } else {
+        state.journals.push(...entries);
+        state.auditLogs.unshift({ created_at: nowIso, actor, generated_voucher: `${voucher} (${kodeTrans})`, old_amount: oldSaldo, new_amount: newVal, diff_amount: diff, reason });
+        renderAll();
+      }
+      renderInhouseTable();
+      toast(`Sukses! Jurnal penyesuaian ${kodeTrans} (${voucher}) dibuat oleh ${actor}.`);
+    }
+
     function filteredJournals() {
       let baseList = getEffectiveJournals();
       const voucherUtuh = document.getElementById('voucherUtuhToggle')?.checked ?? true;
@@ -1984,6 +2170,20 @@
       const m = document.getElementById('journalMonth')?.value || '';
       if (q) list = list.filter(x => `${x.voucher} ${x.kode_ax} ${x.kode_laporan} ${x.nama_akun} ${x.keterangan}`.toLowerCase().includes(q));
       if (m) list = list.filter(x => String(x.tanggal).startsWith(m));
+
+      // Urutkan berpasangan: Tanggal -> Voucher -> Debit di atas Kredit
+      list.sort((a, b) => {
+        const tglA = String(a.tanggal || '').slice(0, 10);
+        const tglB = String(b.tanggal || '').slice(0, 10);
+        if (tglA !== tglB) return tglA.localeCompare(tglB);
+        const vA = String(a.voucher || '');
+        const vB = String(b.voucher || '');
+        if (vA !== vB) return vA.localeCompare(vB);
+        const dA = Number(a.debit || 0) > 0 ? 0 : 1;
+        const dB = Number(b.debit || 0) > 0 ? 0 : 1;
+        if (dA !== dB) return dA - dB;
+        return String(a.kode_laporan || a.kode_ax || '').localeCompare(String(b.kode_laporan || b.kode_ax || ''));
+      });
       return list;
     }
 
@@ -2001,21 +2201,47 @@
         document.getElementById('statCounts').textContent = `${js.length} / ${state.coa.length}`;
       }
 
-      document.getElementById('journalsBody').innerHTML = js.slice(0, 300).map(x => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-2">${x.tanggal}</td>
-          <td class="p-2">${x.voucher}</td>
-          <td class="p-2">${x.kode_transaksi || '-'}</td>
-          <td class="p-2 font-mono">${x.kode_laporan || x.kode_ax || '-'}</td>
-          <td class="p-2">${x.nama_akun || '-'}</td>
-          <td class="p-2">${x.keterangan || '-'}</td>
-          <td class="p-2 text-right">${Number(x.debit) ? fmt(x.debit) : '-'}</td>
-          <td class="p-2 text-right">${Number(x.kredit) ? fmt(x.kredit) : '-'}</td>
-          <td class="p-2 text-right">${fmt(x.saldo)}</td>
-          <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${x.tipe === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : x.tipe === 'SALDO_AWAL' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100'}">${x.tipe}</span></td>
-        </tr>`).join('');
+      // Header Ringkasan Balance Jurnal
+      const jTotD = js.reduce((s, x) => s + Number(x.debit || 0), 0);
+      const jTotK = js.reduce((s, x) => s + Number(x.kredit || 0), 0);
+      const jDiff = Math.abs(jTotD - jTotK);
+      const jHead = document.getElementById('journalHeaderTitle');
+      if (jHead) jHead.textContent = `JURNAL TRANSAKSI • ${state.activeCompany === 'ALL' ? 'SEMUA ENTITAS' : getPtCodePrefix(state.activeCompany)}`;
+      if (document.getElementById('jTotDebit')) document.getElementById('jTotDebit').textContent = fmt(jTotD);
+      if (document.getElementById('jTotKredit')) document.getElementById('jTotKredit').textContent = fmt(jTotK);
+      const jStatEl = document.getElementById('jTotStatus');
+      if (jStatEl) {
+        jStatEl.textContent = jDiff < 1 ? 'BALANCE' : 'SELISIH ' + fmt(jDiff);
+        jStatEl.className = jDiff < 1 ? 'font-bold text-emerald-600' : 'font-bold text-rose-600';
+      }
+
+      const ktMap = buildKodeTransaksiMap(js);
+      let prevKt = null;
+      document.getElementById('journalsBody').innerHTML = js.slice(0, 300).map(x => {
+        const kt = getKodeTransaksi(x, ktMap);
+        const isNew = prevKt !== null && kt !== prevKt;
+        prevKt = kt;
+        const borderClass = isNew ? 'border-t-2 border-slate-300' : '';
+        const isDebit = Number(x.debit || 0) > 0;
+        const tipeLabel = (x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') ? 'OPENING' : (x.tipe === 'AUTO-AJP' ? 'AUTO-AJP' : 'MUTASI');
+        const auditBadge = x.updated_by ? `<div class="text-[10px] text-amber-700 mt-0.5">✎ ${x.updated_by} (${String(x.updated_at || '').slice(0, 10)})</div>` : '';
+        return `
+        <tr class="hover:bg-slate-50 ${borderClass} ${isDebit ? 'bg-white' : 'bg-slate-50/40'}">
+          <td class="p-2 whitespace-nowrap">${String(x.tanggal || '').slice(0, 10)}</td>
+          <td class="p-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">${x.voucher || '-'}</td>
+          <td class="p-2 font-mono text-[11px] text-emerald-700 font-semibold whitespace-nowrap">${kt}</td>
+          <td class="p-2 font-mono font-semibold text-slate-700 whitespace-nowrap" title="Kode AX: ${x.kode_ax || '-'}">${x.kode_laporan || x.kode_ax || '-'}</td>
+          <td class="p-2 whitespace-nowrap">${x.nama_akun || '-'}</td>
+          <td class="p-2 text-slate-600">${x.keterangan || '-'}${auditBadge}</td>
+          <td class="p-2 text-right whitespace-nowrap">${Number(x.debit) ? fmt(x.debit) : '0,00'}</td>
+          <td class="p-2 text-right whitespace-nowrap">${Number(x.kredit) ? fmt(x.kredit) : '0,00'}</td>
+          <td class="p-2 text-right whitespace-nowrap" title="Rumus: =Debit-Kredit">${fmt(x.saldo)}</td>
+          <td class="p-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${tipeLabel === 'OPENING' ? 'bg-emerald-100 text-emerald-800' : tipeLabel === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${tipeLabel}</span></td>
+        </tr>`;
+      }).join('');
 
       renderCoaTable();
+      renderInhouseTable();
 
       const tbMap = {};
       if (sb && Object.keys(state.coaSummaryMap || {}).length > 0) {
@@ -2086,12 +2312,15 @@
       const [cpId, cpKode, cpNama] = document.getElementById('adjCounterpart').value.split('|');
       const reason = document.getElementById('adjReason').value.trim() || 'Penyesuaian Laporan Otomatis';
       const voucher = 'AJP-' + Date.now().toString().slice(-6);
-      const today = new Date().toISOString().slice(0, 10);
+      const nowIso = new Date().toISOString();
+      const today = nowIso.slice(0, 10);
       const actor = sessionStorage.getItem('aira_login_name') || sessionStorage.getItem('aira_login_user') || 'admin';
+      const ptPrefix = getPtCodePrefix(state.activeCompany) === 'GLS' ? 'GLSM' : `${getPtCodePrefix(state.activeCompany)}M`;
+      const kodeTrans = `${ptPrefix}${today.slice(5,7)}${today.slice(8,10)}A${Date.now().toString().slice(-2)}`;
 
       const entries = [
-        { company_id: state.activeCompany, tanggal: today, voucher, kode_ax: state.adjTarget.kode, coa_id: state.adjTarget.coaId, nama_akun: state.adjTarget.nama, keterangan: reason, debit: diff > 0 ? diff : 0, kredit: diff < 0 ? -diff : 0, saldo: diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST' },
-        { company_id: state.activeCompany, tanggal: today, voucher, kode_ax: cpKode, coa_id: cpId, nama_akun: cpNama, keterangan: reason, debit: diff < 0 ? -diff : 0, kredit: diff > 0 ? diff : 0, saldo: -diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST' }
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_transaksi: kodeTrans, kode_ax: state.adjTarget.kode, coa_id: state.adjTarget.coaId, nama_akun: state.adjTarget.nama, keterangan: reason, debit: diff > 0 ? diff : 0, kredit: diff < 0 ? -diff : 0, saldo: diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST', updated_by: actor, updated_at: nowIso },
+        { company_id: state.activeCompany, tanggal: today, voucher, kode_transaksi: kodeTrans, kode_ax: cpKode, coa_id: cpId, nama_akun: cpNama, keterangan: reason, debit: diff < 0 ? -diff : 0, kredit: diff > 0 ? diff : 0, saldo: -diff, tipe: 'AUTO-AJP', source_erp: 'AUTO_ADJUST', updated_by: actor, updated_at: nowIso }
       ];
       if (sb) {
         const { error } = await sb.from('journals').insert(entries);
@@ -2099,12 +2328,12 @@
         await sb.from('adjustment_logs').insert([{
           company_id: state.activeCompany, coa_id: state.adjTarget.coaId, counterpart_coa_id: cpId,
           old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff,
-          reason, generated_voucher: voucher, actor
+          reason, generated_voucher: `${voucher} (${kodeTrans})`, actor
         }]);
         await loadFromSupabase();
       } else {
         state.journals.push(...entries);
-        state.auditLogs.unshift({ created_at: new Date().toISOString(), actor, generated_voucher: voucher, old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason: `[${actor}] ${reason}` });
+        state.auditLogs.unshift({ created_at: nowIso, actor, generated_voucher: `${voucher} (${kodeTrans})`, old_amount: state.adjTarget.saldo, new_amount: newVal, diff_amount: diff, reason: `[${actor}] ${reason}` });
         renderAll();
       }
       closeModal('adjModal');
@@ -2112,9 +2341,44 @@
     }
 
     function exportExcel(type) {
-      const ws = XLSX.utils.json_to_sheet(type === 'journals' ? filteredJournals() : state.journals);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'DATA');
+      if (type === 'journals') {
+        const list = filteredJournals();
+        const ktMap = buildKodeTransaksiMap(list);
+        const rows = [
+          ['TANGGAL', 'VOUCHER', 'KODE TRANSAKSI', 'KODE AX / LAP', 'NAMA AKUN', 'KETERANGAN', 'DEBIT', 'KREDIT', 'SALDO', 'TIPE', 'DIUBAH OLEH']
+        ];
+        list.forEach((x, idx) => {
+          const rNum = idx + 2;
+          rows.push([
+            String(x.tanggal || '').slice(0, 10),
+            x.voucher || '',
+            getKodeTransaksi(x, ktMap),
+            x.kode_laporan || x.kode_ax || '',
+            x.nama_akun || '',
+            x.keterangan || '',
+            Number(x.debit || 0),
+            Number(x.kredit || 0),
+            { f: `G${rNum}-H${rNum}` },
+            (x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') ? 'OPENING' : (x.tipe === 'AUTO-AJP' ? 'AUTO-AJP' : 'MUTASI'),
+            x.updated_by ? `${x.updated_by} (${String(x.updated_at || '').slice(0, 10)})` : ''
+          ]);
+        });
+        const lastRow = list.length + 1;
+        rows.push([
+          'TOTAL', '', '', '', '', '',
+          { f: `SUM(G2:G${lastRow})` },
+          { f: `SUM(H2:H${lastRow})` },
+          { f: `G${lastRow + 1}-H${lastRow + 1}` },
+          { f: `IF(ABS(G${lastRow + 1}-H${lastRow + 1})<1,"BALANCE","SELISIH")` },
+          ''
+        ]);
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        XLSX.utils.book_append_sheet(wb, ws, 'JURNAL_UMUM');
+      } else {
+        const ws = XLSX.utils.json_to_sheet(state.journals);
+        XLSX.utils.book_append_sheet(wb, ws, 'DATA');
+      }
       XLSX.writeFile(wb, `AIRA_FINLEDGER_${type}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
