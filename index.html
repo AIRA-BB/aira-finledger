@@ -57,7 +57,6 @@
   <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
     <div class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <!-- TOMBOL HIDE / UNHIDE SIDE MENU -->
         <button type="button" onclick="toggleSidebar()" title="Hide / Unhide Menu Samping" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg transition">
           &#9776;
         </button>
@@ -92,7 +91,7 @@
 
   <!-- BODY WRAPPER: SIDE MENU + MAIN CONTENT -->
   <div class="flex flex-1 min-h-0">
-    <!-- SIDEBAR MENU (HIDE / UNHIDE) -->
+    <!-- SIDEBAR MENU -->
     <aside id="sidebarMenu" class="w-60 shrink-0 bg-slate-900 text-slate-200 border-r border-slate-800 flex flex-col justify-between transition-all duration-200">
       <nav class="p-3 space-y-1 text-xs font-medium overflow-y-auto">
         <div class="px-3 py-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Menu Utama</div>
@@ -102,7 +101,7 @@
         <button onclick="switchTab('coa')" data-tab="coa" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Master COA &amp; Mapping</button>
 
         <div class="px-3 pt-4 pb-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Akuntansi &amp; Laporan</div>
-        <button onclick="switchTab('journals')" data-tab="journals" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Jurnal Umum (10 Kolom)</button>
+        <button onclick="switchTab('journals')" data-tab="journals" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Jurnal Umum (11 Kolom)</button>
         <button onclick="switchTab('ledger')" data-tab="ledger" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Buku Besar</button>
         <button onclick="switchTab('tb')" data-tab="tb" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Trial Balance</button>
         <button onclick="switchTab('reports')" data-tab="reports" class="tab-btn w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Laba Rugi &amp; Neraca</button>
@@ -113,7 +112,7 @@
         <button id="navUsersBtn" onclick="switchTab('users')" data-tab="users" class="tab-btn hidden w-full text-left px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center gap-2 transition">Manajemen User</button>
       </nav>
       <div class="p-3 border-t border-slate-800 text-[10px] text-slate-500">
-        AIRA mini ERP &bull; v2.1<br/>
+        AIRA mini ERP &bull; v2.2<br/>
         Dev: <span class="text-slate-300 font-medium">Raymond Arifin</span>
       </div>
     </aside>
@@ -160,7 +159,7 @@
             </div>
             <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
               <span class="font-bold text-emerald-700">3. Jurnal Bulan ke Bulan</span>
-              <p class="text-xs text-slate-500 mt-1">Pilih rentang <b>Dari Bulan</b> s/d <b>Sampai Bulan</b> di tab <b>Jurnal Umum</b> untuk menarik data langsung dari Supabase.</p>
+              <p class="text-xs text-slate-500 mt-1">Pilih tab bulan <b>JAN&ndash;DES</b> atau rentang tanggal di tab <b>Jurnal Umum</b>, lengkap dengan input, edit, dan hapus ber-audit trail.</p>
             </div>
           </div>
         </div>
@@ -216,7 +215,7 @@
         </div>
       </section>
 
-      <!-- SALDO AWAL 2026 (TB_DES_2025 / OPENING BALANCE) -->
+      <!-- SALDO AWAL 2026 -->
       <section id="tab-ob" class="tab-panel hidden space-y-4">
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
@@ -292,26 +291,54 @@
 
       <!-- JURNAL UMUM -->
       <section id="tab-journals" class="tab-panel hidden space-y-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
-          <div class="flex flex-wrap gap-2 items-center">
-            <input type="text" id="journalSearch" onkeyup="renderJournals()" placeholder="Cari voucher / kode / keterangan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-56" />
-            <!-- 2 KALENDER BULAN KE BULAN -->
-            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-              <span class="text-[11px] text-slate-500 font-medium">Dari:</span>
-              <input type="month" id="journalMonthFrom" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
-              <span class="text-[11px] text-slate-500 font-medium">s/d:</span>
-              <input type="month" id="journalMonthTo" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
-              <button type="button" onclick="resetJournalMonths()" class="text-[11px] text-slate-500 hover:text-slate-800 underline ml-1">Reset</button>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <!-- BARIS 1: TAB BULAN CEPAT -->
+          <div class="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-100">
+            <span class="text-[11px] font-bold text-slate-500 uppercase mr-1">Periode:</span>
+            <select id="journalYear" onchange="applyQuickMonth(activeQuickMonth)" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-semibold bg-slate-50 mr-1">
+              <option value="2026" selected>2026</option>
+              <option value="2025">2025</option>
+              <option value="2027">2027</option>
+            </select>
+            <div id="quickMonthTabs" class="flex flex-wrap gap-1 text-[11px] font-semibold">
+              <button type="button" onclick="applyQuickMonth('ALL')" data-m="ALL" class="qm-btn px-2.5 py-1 rounded-md bg-slate-900 text-white transition">SEMUA</button>
+              <button type="button" onclick="applyQuickMonth('01')" data-m="01" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">JAN</button>
+              <button type="button" onclick="applyQuickMonth('02')" data-m="02" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">FEB</button>
+              <button type="button" onclick="applyQuickMonth('03')" data-m="03" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">MAR</button>
+              <button type="button" onclick="applyQuickMonth('04')" data-m="04" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">APR</button>
+              <button type="button" onclick="applyQuickMonth('05')" data-m="05" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">MEI</button>
+              <button type="button" onclick="applyQuickMonth('06')" data-m="06" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">JUN</button>
+              <button type="button" onclick="applyQuickMonth('07')" data-m="07" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">JUL</button>
+              <button type="button" onclick="applyQuickMonth('08')" data-m="08" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">AGU</button>
+              <button type="button" onclick="applyQuickMonth('09')" data-m="09" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">SEP</button>
+              <button type="button" onclick="applyQuickMonth('10')" data-m="10" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">OKT</button>
+              <button type="button" onclick="applyQuickMonth('11')" data-m="11" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">NOV</button>
+              <button type="button" onclick="applyQuickMonth('12')" data-m="12" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">DES</button>
             </div>
-            <label class="flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium" title="Jika dicentang, seluruh pasangan Debit & Kredit dari voucher yang memiliki minimal 1 akun aktif akan tetap ikut tampil agar jurnal selalu BALANCE.">
-              <input type="checkbox" id="voucherUtuhToggle" checked onchange="renderAll()" class="rounded accent-emerald-600" />
-              Voucher Utuh (Anti-Selisih)
-            </label>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="loadJournalsByRange()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Muat Data</button>
-            <button onclick="openUnbalancedModal()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Cek Voucher Selisih</button>
-            <button onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel (.xlsx)</button>
+
+          <!-- BARIS 2: FILTER RENTANG + TOMBOL KELOLA JURNAL -->
+          <div class="flex flex-wrap gap-2 items-center justify-between">
+            <div class="flex flex-wrap gap-2 items-center">
+              <input type="text" id="journalSearch" onkeyup="renderJournals()" placeholder="Cari voucher / kode / keterangan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52" />
+              <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                <span class="text-[11px] text-slate-500 font-medium">Dari:</span>
+                <input type="month" id="journalMonthFrom" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+                <span class="text-[11px] text-slate-500 font-medium">s/d:</span>
+                <input type="month" id="journalMonthTo" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+              </div>
+              <label class="flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium">
+                <input type="checkbox" id="voucherUtuhToggle" checked onchange="renderAll()" class="rounded accent-emerald-600" />
+                Voucher Utuh
+              </label>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openNewJournalModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition shadow-sm">+ Input Jurnal</button>
+              <button type="button" onclick="loadJournalsByRange()" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition">Hitung Ulang</button>
+              <button type="button" onclick="openUnbalancedModal()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Cek Selisih</button>
+              <button type="button" onclick="exportExcel('journals')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Export Excel</button>
+            </div>
           </div>
         </div>
 
@@ -319,12 +346,13 @@
         <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="font-semibold text-slate-700" id="journalHeaderTitle">JURNAL TRANSAKSI &bull; SEMUA ENTITAS</div>
           <div class="flex flex-wrap items-center gap-5 tabular-nums">
-            <div title="Rumus: =SUM(Debit)"><span class="text-slate-500 mr-1.5">TOTAL DEBET</span><span id="jTotDebit" class="font-bold text-slate-900">0,00</span></div>
-            <div title="Rumus: =SUM(Kredit)"><span class="text-slate-500 mr-1.5">TOTAL KREDIT</span><span id="jTotKredit" class="font-bold text-slate-900">0,00</span></div>
-            <div title="Rumus: =IF(ABS(Debit-Kredit)<1,'BALANCE','SELISIH')"><span class="text-slate-500 mr-1.5">STATUS</span><span id="jTotStatus" class="font-bold text-emerald-600">BALANCE</span></div>
+            <div><span class="text-slate-500 mr-1.5">TOTAL DEBET</span><span id="jTotDebit" class="font-bold text-slate-900">0,00</span></div>
+            <div><span class="text-slate-500 mr-1.5">TOTAL KREDIT</span><span id="jTotKredit" class="font-bold text-slate-900">0,00</span></div>
+            <div><span class="text-slate-500 mr-1.5">STATUS</span><span id="jTotStatus" class="font-bold text-emerald-600">BALANCE</span></div>
           </div>
         </div>
 
+        <!-- TABEL JURNAL (11 KOLOM DENGAN AKSI) -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-900 text-white">
@@ -339,6 +367,7 @@
                 <th class="p-2.5 text-right">KREDIT</th>
                 <th class="p-2.5 text-right">SALDO</th>
                 <th class="p-2.5">TIPE</th>
+                <th class="p-2.5 text-center w-20">AKSI</th>
               </tr>
             </thead>
             <tbody id="journalsBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
@@ -569,6 +598,107 @@
     AIRA mini ERP &mdash; FINLEDGER &bull; Developed by <span class="font-semibold text-slate-700">Raymond Arifin</span>
   </footer>
 
+  <!-- MODAL: INPUT JURNAL BARU (MULTI-BARIS BALANCE) -->
+  <div id="newJournalModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Input Jurnal Baru (1 Voucher Utuh)</h3>
+          <p class="text-xs text-slate-500">Pastikan <b>Total Debit = Total Kredit</b> agar status BALANCE sebelum disimpan.</p>
+        </div>
+        <button onclick="closeModal('newJournalModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Tanggal</label>
+          <input id="njTanggal" type="date" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Nomor Voucher</label>
+          <input id="njVoucher" type="text" placeholder="Otomatis jika dikosongkan" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Tipe</label>
+          <select id="njTipe" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+            <option value="MUTASI">MUTASI</option>
+            <option value="AUTO-AJP">AUTO-AJP (Penyesuaian)</option>
+            <option value="SALDO_AWAL">OPENING (Saldo Awal)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="border border-slate-200 rounded-lg overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 text-slate-700">
+            <tr>
+              <th class="p-2 w-64">Akun COA</th>
+              <th class="p-2">Keterangan Baris</th>
+              <th class="p-2 text-right w-36">Debit</th>
+              <th class="p-2 text-right w-36">Kredit</th>
+              <th class="p-2 text-center w-10"></th>
+            </tr>
+          </thead>
+          <tbody id="njLinesBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <button type="button" onclick="addNewJournalLine()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-xs font-semibold">+ Tambah Baris</button>
+        <div class="flex flex-wrap items-center gap-4 text-xs tabular-nums">
+          <span>Debit: <b id="njTotD">0,00</b></span>
+          <span>Kredit: <b id="njTotK">0,00</b></span>
+          <span id="njStatus" class="font-bold text-emerald-600">BALANCE</span>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-slate-200 pt-3">
+        <button type="button" onclick="closeModal('newJournalModal')" class="px-4 py-1.5 text-xs border border-slate-300 rounded-lg">Batal</button>
+        <button type="button" onclick="saveNewJournal()" class="px-4 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Simpan Voucher Jurnal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT 1 BARIS JURNAL -->
+  <div id="editJournalModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-3">
+      <h3 class="font-bold text-base text-slate-900">Edit Baris Jurnal</h3>
+      <input type="hidden" id="ejId" />
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Tanggal</label>
+          <input id="ejTanggal" type="date" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Voucher</label>
+          <input id="ejVoucher" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono" />
+        </div>
+      </div>
+      <div class="text-xs">
+        <label class="block text-slate-600 font-medium mb-1">Akun COA</label>
+        <select id="ejCoa" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"></select>
+      </div>
+      <div class="text-xs">
+        <label class="block text-slate-600 font-medium mb-1">Keterangan</label>
+        <input id="ejKet" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Debit</label>
+          <input id="ejDebit" type="number" step="0.01" min="0" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-right font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">Kredit</label>
+          <input id="ejKredit" type="number" step="0.01" min="0" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-right font-mono" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('editJournalModal')" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg">Batal</button>
+        <button type="button" onclick="saveEditJournal()" class="px-4 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: CEK VOUCHER SELISIH -->
   <div id="unbalancedModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full p-5 space-y-4">
@@ -719,7 +849,6 @@
     const openModal = id => document.getElementById(id).classList.remove('hidden');
     const closeModal = id => document.getElementById(id).classList.add('hidden');
 
-    // === HIDE / UNHIDE SIDE MENU ===
     function toggleSidebar() {
       const sbEl = document.getElementById('sidebarMenu');
       if (sbEl) sbEl.classList.toggle('hidden');
@@ -746,6 +875,198 @@
       renderAll();
     }
 
+    // === TAB BULAN CEPAT JAN-DES ===
+    let activeQuickMonth = 'ALL';
+
+    function applyQuickMonth(m) {
+      activeQuickMonth = m;
+      const year = document.getElementById('journalYear')?.value || '2026';
+      document.querySelectorAll('.qm-btn').forEach(b => {
+        const active = b.dataset.m === m;
+        b.className = active
+          ? 'qm-btn px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950 font-bold transition'
+          : 'qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
+      });
+      const mFrom = document.getElementById('journalMonthFrom');
+      const mTo = document.getElementById('journalMonthTo');
+      if (m === 'ALL') {
+        mFrom.value = '';
+        mTo.value = '';
+      } else {
+        mFrom.value = `${year}-${m}`;
+        mTo.value = `${year}-${m}`;
+      }
+      loadJournalsByRange();
+    }
+
+    // === INPUT JURNAL BARU (MULTI-BARIS BALANCE) ===
+    let njLines = [];
+
+    function getCoaOptionsHtml(selectedKode = '') {
+      const list = (state.activeCompany === 'ALL' ? state.coa : state.coa.filter(c => c.company_id === state.activeCompany))
+        .slice()
+        .sort((a, b) => String(a.kode_akun).localeCompare(String(b.kode_akun)));
+      return list.map(c => {
+        const sel = c.kode_akun === selectedKode ? 'selected' : '';
+        return `<option value="${c.kode_akun}" data-id="${c.id || ''}" data-nama="${(c.nama_laporan || c.nama_akun || '').replace(/"/g, '&quot;')}" ${sel}>${c.kode_akun} — ${c.nama_laporan || c.nama_akun}</option>`;
+      }).join('');
+    }
+
+    function openNewJournalModal() {
+      if (state.activeCompany === 'ALL') return toast('Pilih 1 Entitas PT spesifik di pojok kanan atas terlebih dahulu.');
+      document.getElementById('njTanggal').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('njVoucher').value = '';
+      document.getElementById('njTipe').value = 'MUTASI';
+      njLines = [
+        { kode: '', ket: '', debit: 0, kredit: 0 },
+        { kode: '', ket: '', debit: 0, kredit: 0 }
+      ];
+      renderNewJournalLines();
+      openModal('newJournalModal');
+    }
+
+    function addNewJournalLine() {
+      njLines.push({ kode: '', ket: '', debit: 0, kredit: 0 });
+      renderNewJournalLines();
+    }
+
+    function removeNewJournalLine(idx) {
+      if (njLines.length <= 2) return toast('Minimal harus ada 2 baris (Debit & Kredit).');
+      njLines.splice(idx, 1);
+      renderNewJournalLines();
+    }
+
+    function renderNewJournalLines() {
+      const body = document.getElementById('njLinesBody');
+      body.innerHTML = njLines.map((l, i) => `
+        <tr>
+          <td class="p-1.5"><select onchange="njLines[${i}].kode=this.value" class="w-full border border-slate-300 rounded px-2 py-1 bg-white text-xs"><option value="">-- Pilih COA --</option>${getCoaOptionsHtml(l.kode)}</select></td>
+          <td class="p-1.5"><input type="text" value="${(l.ket || '').replace(/"/g, '&quot;')}" onchange="njLines[${i}].ket=this.value" placeholder="Keterangan transaksi..." class="w-full border border-slate-300 rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5"><input type="number" step="0.01" min="0" value="${l.debit || ''}" oninput="njLines[${i}].debit=Number(this.value||0); updateNjTotals();" class="w-full border border-slate-300 rounded px-2 py-1 text-right font-mono text-xs" /></td>
+          <td class="p-1.5"><input type="number" step="0.01" min="0" value="${l.kredit || ''}" oninput="njLines[${i}].kredit=Number(this.value||0); updateNjTotals();" class="w-full border border-slate-300 rounded px-2 py-1 text-right font-mono text-xs" /></td>
+          <td class="p-1.5 text-center"><button type="button" onclick="removeNewJournalLine(${i})" class="text-rose-500 hover:text-rose-700 font-bold">&times;</button></td>
+        </tr>`).join('');
+      updateNjTotals();
+    }
+
+    function updateNjTotals() {
+      const d = njLines.reduce((s, l) => s + Number(l.debit || 0), 0);
+      const k = njLines.reduce((s, l) => s + Number(l.kredit || 0), 0);
+      const diff = Math.abs(d - k);
+      document.getElementById('njTotD').textContent = fmt(d);
+      document.getElementById('njTotK').textContent = fmt(k);
+      const st = document.getElementById('njStatus');
+      if (diff < 0.01 && d > 0) {
+        st.textContent = 'BALANCE';
+        st.className = 'font-bold text-emerald-600';
+      } else {
+        st.textContent = d === 0 && k === 0 ? 'BELUM DIISI' : 'SELISIH ' + fmt(diff);
+        st.className = 'font-bold text-rose-600';
+      }
+    }
+
+    async function saveNewJournal() {
+      const tgl = document.getElementById('njTanggal').value;
+      const tipe = document.getElementById('njTipe').value;
+      const voucher = document.getElementById('njVoucher').value.trim() || `MN-${tgl.replace(/-/g, '').slice(2)}-${Date.now().toString().slice(-4)}`;
+      const valid = njLines.filter(l => l.kode && (l.debit > 0 || l.kredit > 0));
+      if (valid.length < 2) return toast('Isi minimal 2 baris akun dengan nominal.');
+      const totD = valid.reduce((s, l) => s + l.debit, 0);
+      const totK = valid.reduce((s, l) => s + l.kredit, 0);
+      if (Math.abs(totD - totK) >= 0.01) return toast(`Jurnal belum BALANCE! Selisih: ${fmt(Math.abs(totD - totK))}`);
+
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      const nowIso = new Date().toISOString();
+      const ptPrefix = getPtCodePrefix(state.activeCompany) === 'GLS' ? 'GLSM' : `${getPtCodePrefix(state.activeCompany)}M`;
+      const kodeTrans = `${ptPrefix}${tgl.slice(5, 7)}${tgl.slice(8, 10)}M${Date.now().toString().slice(-2)}`;
+
+      const payload = valid.map(l => {
+        const c = state.coa.find(x => x.company_id === state.activeCompany && x.kode_akun === l.kode);
+        return {
+          company_id: state.activeCompany, coa_id: c?.id || null, tanggal: tgl, voucher,
+          kode_transaksi: kodeTrans, kode_ax: l.kode, nama_akun: c?.nama_laporan || c?.nama_akun || l.kode,
+          keterangan: l.ket || 'Input Manual', debit: l.debit, kredit: l.kredit, saldo: l.debit - l.kredit,
+          tipe, source_erp: 'MANUAL_INPUT', updated_by: actor, updated_at: nowIso
+        };
+      });
+
+      if (sb) {
+        const { error } = await sb.from('journals').insert(payload);
+        if (error) return toast('Gagal menyimpan jurnal: ' + error.message);
+        await sb.from('adjustment_logs').insert([{ company_id: state.activeCompany, actor, generated_voucher: `${voucher} (${kodeTrans})`, old_amount: 0, new_amount: totD, diff_amount: 0, reason: `Input jurnal baru manual (${payload.length} baris)` }]);
+        await loadJournalsByRange();
+      } else {
+        state.journals.push(...payload);
+        renderAll();
+      }
+      closeModal('newJournalModal');
+      toast(`Voucher ${voucher} berhasil disimpan!`);
+    }
+
+    // === EDIT & HAPUS 1 BARIS JURNAL ===
+    function openEditJournal(id) {
+      const row = state.journals.find(x => String(x.id) === String(id));
+      if (!row) return toast('Data baris tidak ditemukan.');
+      document.getElementById('ejId').value = row.id;
+      document.getElementById('ejTanggal').value = String(row.tanggal || '').slice(0, 10);
+      document.getElementById('ejVoucher').value = row.voucher || '';
+      document.getElementById('ejCoa').innerHTML = getCoaOptionsHtml(row.kode_ax);
+      document.getElementById('ejKet').value = row.keterangan || '';
+      document.getElementById('ejDebit').value = Number(row.debit || 0);
+      document.getElementById('ejKredit').value = Number(row.kredit || 0);
+      openModal('editJournalModal');
+    }
+
+    async function saveEditJournal() {
+      const id = document.getElementById('ejId').value;
+      const row = state.journals.find(x => String(x.id) === String(id));
+      if (!row) return;
+      const tgl = document.getElementById('ejTanggal').value;
+      const voucher = document.getElementById('ejVoucher').value.trim();
+      const kode = document.getElementById('ejCoa').value;
+      const ket = document.getElementById('ejKet').value.trim();
+      const debit = Number(document.getElementById('ejDebit').value || 0);
+      const kredit = Number(document.getElementById('ejKredit').value || 0);
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      const nowIso = new Date().toISOString();
+      const c = state.coa.find(x => x.company_id === row.company_id && x.kode_akun === kode);
+
+      const updates = {
+        tanggal: tgl, voucher, kode_ax: kode, coa_id: c?.id || row.coa_id,
+        nama_akun: c?.nama_laporan || c?.nama_akun || row.nama_akun,
+        keterangan: ket, debit, kredit, saldo: debit - kredit,
+        updated_by: actor, updated_at: nowIso
+      };
+
+      if (sb) {
+        const { error } = await sb.from('journals').update(updates).eq('id', id);
+        if (error) return toast('Gagal update: ' + error.message);
+        await sb.from('adjustment_logs').insert([{ company_id: row.company_id, actor, generated_voucher: voucher, old_amount: Number(row.debit || 0) - Number(row.kredit || 0), new_amount: debit - kredit, diff_amount: (debit - kredit) - (Number(row.debit || 0) - Number(row.kredit || 0)), reason: `Edit baris jurnal oleh ${actor}` }]);
+        await loadJournalsByRange();
+      } else {
+        Object.assign(row, updates);
+        renderAll();
+      }
+      closeModal('editJournalModal');
+      toast('Baris jurnal berhasil diperbarui.');
+    }
+
+    async function deleteJournalRow(id, voucher) {
+      if (!confirm(`Hapus 1 baris dari voucher "${voucher}"? Pastikan Anda juga menyesuaikan baris pasangannya agar tetap BALANCE.`)) return;
+      const row = state.journals.find(x => String(x.id) === String(id));
+      const actor = sessionStorage.getItem('aira_login_name') || 'admin';
+      if (sb) {
+        const { error } = await sb.from('journals').delete().eq('id', id);
+        if (error) return toast('Gagal menghapus: ' + error.message);
+        await sb.from('adjustment_logs').insert([{ company_id: row?.company_id || null, actor, generated_voucher: voucher, old_amount: Number(row?.debit || 0) - Number(row?.kredit || 0), new_amount: 0, diff_amount: -(Number(row?.debit || 0) - Number(row?.kredit || 0)), reason: `Hapus baris jurnal oleh ${actor}` }]);
+        await loadJournalsByRange();
+      } else {
+        state.journals = state.journals.filter(x => String(x.id) !== String(id));
+        renderAll();
+      }
+      toast('Baris jurnal dihapus.');
+    }
+
     // === LOAD JURNAL DARI SUPABASE SESUAI RENTANG BULAN KE BULAN ===
     function getMonthLastDay(ym) {
       const [y, m] = ym.split('-').map(Number);
@@ -767,7 +1088,7 @@
 
       toast('Memuat data jurnal dari Supabase...');
       let all = [], from = 0, step = 1000;
-      const maxRows = 25000; // batas aman browser
+      const maxRows = 25000;
 
       while (from < maxRows) {
         let q = sb.from('journals').select('*').order('tanggal', { ascending: true }).order('id', { ascending: true }).range(from, from + step - 1);
@@ -1409,7 +1730,6 @@
       const body = document.getElementById('coaBody');
       if (!body) return;
 
-      // === MODE REKAP MAPPING (GABUNGAN KODE LAPORAN, MISAL 111.101 + 111.102 -> 111.101 KAS) ===
       if (coaViewMode === 'GROUPED') {
         const grouped = new Map();
         baseList.forEach(c => {
@@ -1684,8 +2004,12 @@
           <td class="p-2 text-right whitespace-nowrap">${Number(x.kredit) ? fmt(x.kredit) : '0,00'}</td>
           <td class="p-2 text-right whitespace-nowrap">${fmt(x.saldo)}</td>
           <td class="p-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${tipeLabel === 'OPENING' ? 'bg-emerald-100 text-emerald-800' : tipeLabel === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${tipeLabel}</span></td>
+          <td class="p-2 text-center whitespace-nowrap">
+            <button type="button" onclick="openEditJournal('${x.id}')" title="Edit baris" class="text-emerald-700 hover:text-emerald-900 font-bold mr-1.5">&#9998;</button>
+            <button type="button" onclick="deleteJournalRow('${x.id}', '${(x.voucher || '').replace(/'/g, '')}')" title="Hapus baris" class="text-rose-600 hover:text-rose-800 font-bold">&#128465;</button>
+          </td>
         </tr>`;
-      }).join('') || '<tr><td colspan="10" class="p-6 text-center text-slate-400">Tidak ada transaksi pada rentang bulan ini. Klik <b>Reset</b> atau pilih bulan lain lalu tekan <b>Muat Data</b>.</td></tr>';
+      }).join('') || '<tr><td colspan="11" class="p-6 text-center text-slate-400">Tidak ada transaksi pada rentang bulan ini. Klik <b>SEMUA</b> atau pilih bulan lain lalu tekan <b>Hitung Ulang</b>.</td></tr>';
 
       renderCoaTable();
       renderInhouseTable();
