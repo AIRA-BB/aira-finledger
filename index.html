@@ -159,7 +159,7 @@
             </div>
             <div class="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
               <span class="font-bold text-emerald-700">3. Jurnal Bulan ke Bulan</span>
-              <p class="text-xs text-slate-500 mt-1">Pilih tab bulan <b>JAN&ndash;DES</b> atau rentang tanggal di tab <b>Jurnal Umum</b>, lengkap dengan input, edit, dan hapus ber-audit trail.</p>
+              <p class="text-xs text-slate-500 mt-1">Pilih satu atau banyak tab bulan <b>JAN&ndash;DES</b> atau rentang tanggal di tab <b>Jurnal Umum</b>, lengkap dengan input, edit, dan hapus ber-audit trail.</p>
             </div>
           </div>
         </div>
@@ -292,16 +292,16 @@
       <!-- JURNAL UMUM -->
       <section id="tab-journals" class="tab-panel hidden space-y-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
-          <!-- BARIS 1: TAB BULAN CEPAT -->
+          <!-- BARIS 1: TAB BULAN CEPAT (MULTI-SELECT) -->
           <div class="flex flex-wrap items-center gap-1.5 pb-3 border-b border-slate-100">
             <span class="text-[11px] font-bold text-slate-500 uppercase mr-1">Periode:</span>
-            <select id="journalYear" onchange="applyQuickMonth(activeQuickMonth)" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-semibold bg-slate-50 mr-1">
+            <select id="journalYear" onchange="loadJournalsByRange()" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-semibold bg-slate-50 mr-1">
               <option value="2026" selected>2026</option>
               <option value="2025">2025</option>
               <option value="2027">2027</option>
             </select>
             <div id="quickMonthTabs" class="flex flex-wrap gap-1 text-[11px] font-semibold">
-              <button type="button" onclick="applyQuickMonth('ALL')" data-m="ALL" class="qm-btn px-2.5 py-1 rounded-md bg-slate-900 text-white transition">SEMUA</button>
+              <button type="button" onclick="applyQuickMonth('ALL')" data-m="ALL" class="qm-btn px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950 font-bold transition">SEMUA</button>
               <button type="button" onclick="applyQuickMonth('01')" data-m="01" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">JAN</button>
               <button type="button" onclick="applyQuickMonth('02')" data-m="02" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">FEB</button>
               <button type="button" onclick="applyQuickMonth('03')" data-m="03" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">MAR</button>
@@ -315,19 +315,20 @@
               <button type="button" onclick="applyQuickMonth('11')" data-m="11" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">NOV</button>
               <button type="button" onclick="applyQuickMonth('12')" data-m="12" class="qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">DES</button>
             </div>
+            <span class="text-[10px] text-slate-400 ml-1">(bisa klik lebih dari 1 bulan)</span>
           </div>
 
-          <!-- BARIS 2: FILTER RENTANG + TOMBOL KELOLA JURNAL -->
+          <!-- BARIS 2: FILTER RENTANG TANGGAL + TOMBOL KELOLA JURNAL -->
           <div class="flex flex-wrap gap-2 items-center justify-between">
             <div class="flex flex-wrap gap-2 items-center">
               <input type="text" id="journalSearch" onkeyup="renderJournals()" placeholder="Cari voucher / kode / keterangan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-52" />
               <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-                <span class="text-[11px] text-slate-500 font-medium">Dari:</span>
-                <input type="month" id="journalMonthFrom" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+                <span class="text-[11px] text-slate-500 font-medium">Dari Tgl:</span>
+                <input type="date" id="journalDateFrom" onchange="onJournalDateInput()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
                 <span class="text-[11px] text-slate-500 font-medium">s/d:</span>
-                <input type="month" id="journalMonthTo" onchange="loadJournalsByRange()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
+                <input type="date" id="journalDateTo" onchange="onJournalDateInput()" class="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs" />
               </div>
-              <label class="flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium">
+              <label class="flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg cursor-pointer font-medium" title="Jika dicentang, pasangan/lawan transaksi dalam 1 voucher ikut tampil agar tetap BALANCE">
                 <input type="checkbox" id="voucherUtuhToggle" checked onchange="renderAll()" class="rounded accent-emerald-600" />
                 Voucher Utuh
               </label>
@@ -875,27 +876,38 @@
       renderAll();
     }
 
-    // === TAB BULAN CEPAT JAN-DES ===
-    let activeQuickMonth = 'ALL';
+    // === TAB BULAN CEPAT JAN-DES (MULTI-SELECT) ===
+    let selectedMonths = new Set(); // kosong = SEMUA bulan
 
-    function applyQuickMonth(m) {
-      activeQuickMonth = m;
-      const year = document.getElementById('journalYear')?.value || '2026';
+    function updateMonthTabStyles() {
+      const isAll = selectedMonths.size === 0;
       document.querySelectorAll('.qm-btn').forEach(b => {
-        const active = b.dataset.m === m;
+        const m = b.dataset.m;
+        const active = (m === 'ALL' && isAll) || selectedMonths.has(m);
         b.className = active
           ? 'qm-btn px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950 font-bold transition'
           : 'qm-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
       });
-      const mFrom = document.getElementById('journalMonthFrom');
-      const mTo = document.getElementById('journalMonthTo');
+    }
+
+    function applyQuickMonth(m) {
       if (m === 'ALL') {
-        mFrom.value = '';
-        mTo.value = '';
+        selectedMonths.clear();
       } else {
-        mFrom.value = `${year}-${m}`;
-        mTo.value = `${year}-${m}`;
+        if (selectedMonths.has(m)) selectedMonths.delete(m);
+        else selectedMonths.add(m);
       }
+      const dFrom = document.getElementById('journalDateFrom');
+      const dTo = document.getElementById('journalDateTo');
+      if (dFrom) dFrom.value = '';
+      if (dTo) dTo.value = '';
+      updateMonthTabStyles();
+      loadJournalsByRange();
+    }
+
+    function onJournalDateInput() {
+      selectedMonths.clear();
+      updateMonthTabStyles();
       loadJournalsByRange();
     }
 
@@ -1067,24 +1079,25 @@
       toast('Baris jurnal dihapus.');
     }
 
-    // === LOAD JURNAL DARI SUPABASE SESUAI RENTANG BULAN KE BULAN ===
+    // === LOAD JURNAL DARI SUPABASE SESUAI RENTANG TANGGAL / MULTI-BULAN ===
     function getMonthLastDay(ym) {
       const [y, m] = ym.split('-').map(Number);
       const last = new Date(y, m, 0).getDate();
       return `${ym}-${String(last).padStart(2, '0')}`;
     }
 
-    function resetJournalMonths() {
-      document.getElementById('journalMonthFrom').value = '';
-      document.getElementById('journalMonthTo').value = '';
-      loadJournalsByRange();
-    }
-
     async function loadJournalsByRange() {
       if (!sb) return renderAll();
       const compId = state.activeCompany === 'ALL' ? null : state.activeCompany;
-      const mFrom = document.getElementById('journalMonthFrom')?.value || '';
-      const mTo = document.getElementById('journalMonthTo')?.value || '';
+      const year = document.getElementById('journalYear')?.value || '2026';
+      const dFrom = document.getElementById('journalDateFrom')?.value || '';
+      const dTo = document.getElementById('journalDateTo')?.value || '';
+      let qStart = dFrom, qEnd = dTo;
+      if (!dFrom && !dTo && selectedMonths.size > 0) {
+        const sorted = [...selectedMonths].sort();
+        qStart = `${year}-${sorted[0]}-01`;
+        qEnd = getMonthLastDay(`${year}-${sorted[sorted.length - 1]}`);
+      }
 
       toast('Memuat data jurnal dari Supabase...');
       let all = [], from = 0, step = 1000;
@@ -1093,8 +1106,8 @@
       while (from < maxRows) {
         let q = sb.from('journals').select('*').order('tanggal', { ascending: true }).order('id', { ascending: true }).range(from, from + step - 1);
         if (compId) q = q.eq('company_id', compId);
-        if (mFrom) q = q.gte('tanggal', `${mFrom}-01`);
-        if (mTo) q = q.lte('tanggal', getMonthLastDay(mTo));
+        if (qStart) q = q.gte('tanggal', qStart);
+        if (qEnd) q = q.lte('tanggal', qEnd);
 
         const { data, error } = await q;
         if (error) {
@@ -1338,8 +1351,15 @@
       const compId = state.activeCompany === 'ALL' ? null : state.activeCompany;
       const start = document.getElementById('coaStartDate')?.value || null;
       const end = document.getElementById('coaEndDate')?.value || null;
-      const mFrom = document.getElementById('journalMonthFrom')?.value || '';
-      const mTo = document.getElementById('journalMonthTo')?.value || '';
+      const year = document.getElementById('journalYear')?.value || '2026';
+      const dFrom = document.getElementById('journalDateFrom')?.value || '';
+      const dTo = document.getElementById('journalDateTo')?.value || '';
+      let qStart = dFrom, qEnd = dTo;
+      if (!dFrom && !dTo && selectedMonths.size > 0) {
+        const sorted = [...selectedMonths].sort();
+        qStart = `${year}-${sorted[0]}-01`;
+        qEnd = getMonthLastDay(`${year}-${sorted[sorted.length - 1]}`);
+      }
 
       const [statsRes, coaSumRes] = await Promise.all([
         sb.rpc('get_dashboard_stats', { p_company_id: compId }),
@@ -1362,8 +1382,8 @@
 
       let q = sb.from('journals').select('*').order('tanggal', { ascending: false }).limit(500);
       if (compId) q = q.eq('company_id', compId);
-      if (mFrom) q = q.gte('tanggal', `${mFrom}-01`);
-      if (mTo) q = q.lte('tanggal', getMonthLastDay(mTo));
+      if (qStart) q = q.gte('tanggal', qStart);
+      if (qEnd) q = q.lte('tanggal', qEnd);
       const { data: jData } = await q;
       if (jData) state.journals = jData;
 
@@ -1946,8 +1966,10 @@
       }
 
       const q = (document.getElementById('journalSearch')?.value || '').toLowerCase();
-      const mFrom = document.getElementById('journalMonthFrom')?.value || '';
-      const mTo = document.getElementById('journalMonthTo')?.value || '';
+      const year = document.getElementById('journalYear')?.value || '2026';
+      const dFrom = document.getElementById('journalDateFrom')?.value || '';
+      const dTo = document.getElementById('journalDateTo')?.value || '';
+
       if (q) {
         if (voucherUtuh) {
           const matchedVouchers = new Set();
@@ -1965,8 +1987,14 @@
         }
       }
 
-      if (mFrom) list = list.filter(x => String(x.tanggal).slice(0, 7) >= mFrom);
-      if (mTo) list = list.filter(x => String(x.tanggal).slice(0, 7) <= mTo);
+      if (dFrom) list = list.filter(x => String(x.tanggal || '').slice(0, 10) >= dFrom);
+      if (dTo) list = list.filter(x => String(x.tanggal || '').slice(0, 10) <= dTo);
+      if (!dFrom && !dTo && selectedMonths.size > 0) {
+        list = list.filter(x => {
+          const tgl = String(x.tanggal || '').slice(0, 10);
+          return tgl.startsWith(year) && selectedMonths.has(tgl.slice(5, 7));
+        });
+      }
 
       list.sort((a, b) => {
         const tglA = String(a.tanggal || '').slice(0, 10), tglB = String(b.tanggal || '').slice(0, 10);
@@ -2009,23 +2037,23 @@
         const isDebit = Number(x.debit || 0) > 0;
         const tipeLabel = (x.tipe === 'SALDO_AWAL' || x.tipe === 'OPENING') ? 'OPENING' : (x.tipe === 'AUTO-AJP' ? 'AUTO-AJP' : 'MUTASI');
         const auditBadge = x.updated_by ? `<div class="text-[10px] text-amber-700 mt-0.5">&#9998; ${x.updated_by} (${String(x.updated_at || '').slice(0, 10)})</div>` : '';
-        return `<tr class="hover:bg-slate-50 ${isNew ? 'border-t-2 border-slate-300' : ''} ${isDebit ? 'bg-white' : 'bg-slate-50/40'}">
-          <td class="p-2 whitespace-nowrap">${String(x.tanggal || '').slice(0, 10)}</td>
+        return `<tr class="hover:bg-emerald-50/30 ${isNew ? 'border-t-2 border-slate-400' : 'border-t border-slate-100'} ${isDebit ? 'bg-white' : 'bg-slate-50/70'}">
+          <td class="p-2 whitespace-nowrap text-slate-600">${String(x.tanggal || '').slice(0, 10)}</td>
           <td class="p-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">${x.voucher || '-'}</td>
           <td class="p-2 font-mono text-[11px] text-emerald-700 font-semibold whitespace-nowrap">${kt}</td>
           <td class="p-2 font-mono font-semibold text-slate-700 whitespace-nowrap">${x.kode_laporan || x.kode_ax || '-'}</td>
-          <td class="p-2 whitespace-nowrap">${x.nama_akun || '-'}</td>
+          <td class="p-2 whitespace-nowrap ${isDebit ? 'font-semibold text-slate-900' : 'pl-6 text-slate-600'}">${isDebit ? '' : '↳ '}${x.nama_akun || '-'}</td>
           <td class="p-2 text-slate-600">${x.keterangan || '-'}${auditBadge}</td>
-          <td class="p-2 text-right whitespace-nowrap">${Number(x.debit) ? fmt(x.debit) : '0,00'}</td>
-          <td class="p-2 text-right whitespace-nowrap">${Number(x.kredit) ? fmt(x.kredit) : '0,00'}</td>
-          <td class="p-2 text-right whitespace-nowrap">${fmt(x.saldo)}</td>
+          <td class="p-2 text-right whitespace-nowrap ${isDebit ? 'font-semibold text-emerald-700' : 'text-slate-300'}">${Number(x.debit) ? fmt(x.debit) : '-'}</td>
+          <td class="p-2 text-right whitespace-nowrap ${!isDebit ? 'font-semibold text-rose-700' : 'text-slate-300'}">${Number(x.kredit) ? fmt(x.kredit) : '-'}</td>
+          <td class="p-2 text-right whitespace-nowrap text-slate-500">${fmt(x.saldo)}</td>
           <td class="p-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${tipeLabel === 'OPENING' ? 'bg-emerald-100 text-emerald-800' : tipeLabel === 'AUTO-AJP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${tipeLabel}</span></td>
           <td class="p-2 text-center whitespace-nowrap">
             <button type="button" onclick="openEditJournal('${x.id}')" title="Edit baris" class="text-emerald-700 hover:text-emerald-900 font-bold mr-1.5">&#9998;</button>
             <button type="button" onclick="deleteJournalRow('${x.id}', '${(x.voucher || '').replace(/'/g, '')}')" title="Hapus baris" class="text-rose-600 hover:text-rose-800 font-bold">&#128465;</button>
           </td>
         </tr>`;
-      }).join('') || '<tr><td colspan="11" class="p-6 text-center text-slate-400">Tidak ada transaksi pada rentang bulan ini. Klik <b>SEMUA</b> atau pilih bulan lain lalu tekan <b>Hitung Ulang</b>.</td></tr>';
+      }).join('') || '<tr><td colspan="11" class="p-6 text-center text-slate-400">Tidak ada transaksi pada rentang periode ini. Klik <b>SEMUA</b> atau pilih bulan/tanggal lain lalu tekan <b>Hitung Ulang</b>.</td></tr>';
 
       renderCoaTable();
       renderInhouseTable();
